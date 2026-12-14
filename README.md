@@ -48,12 +48,10 @@ Open http://localhost:8000. Group sharing APIs require a deployed Worker and con
 Group invitations use a private 10-character code. Anyone with the code can read and edit that group's shared records. Do not post invite codes publicly. Email authentication is still deferred.
 
 1. In Cloudflare Dashboard, open **Workers & Pages → D1 SQL Database** and create a database named `tabsy-groups`.
-2. Open its SQL Console and run the complete contents of `migrations/0001_shared_groups.sql`.
-3. Open **Workers & Pages → tabsy → Settings → Bindings**.
-4. Add a D1 database binding with variable name exactly `TABSY_DB` and select `tabsy-groups`.
-5. Save and redeploy the `tabsy` Worker.
+2. Copy its **Database ID** and send it to the project maintainer so it can be added to `wrangler.toml` under the `TABSY_DB` binding. Wait for that code change to deploy before testing invites.
+3. Open the database's SQL Console and run the complete contents of `migrations/0001_shared_groups.sql`.
 
-Until the binding exists, the PWA loads normally but invite/join requests return a configuration error. After binding, create a group invite in one browser and join it from another browser/device.
+Until the D1 binding is configured and deployed, the PWA loads normally but invite/join requests return a configuration error. After binding, create an invite in one browser and join it from another browser/device.
 
 The app keeps a local copy and continues to work offline. Group changes are sent to D1 when online and other joined browsers check for updates periodically. This first sharing release uses last-write-wins updates; avoid editing the same group simultaneously on multiple devices. A unique invite code is a bearer credential: anyone who obtains it can edit the group.
 
