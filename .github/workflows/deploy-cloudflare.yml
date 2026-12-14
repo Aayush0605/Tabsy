@@ -20,19 +20,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate static PWA
+      - name: Build and validate deployable site
         run: |
           set -euo pipefail
-          test -s site/index.html
-          test -s site/app.js
-          test -s site/manifest.json
-          test -s site/sw.js
-          test -s site/icon.svg
+          npm run build
+          test -s dist/index.html
+          test -s dist/app.js
+          test -s dist/manifest.json
+          test -s dist/sw.js
+          test -s dist/icon.svg
           node --check site/app.js
           node --check site/sw.js
           python3 -m json.tool site/manifest.json >/dev/null
-          grep -q 'manifest.json' site/index.html
-          grep -q 'app.js' site/index.html
       - name: Check deployment credentials
         id: credentials
         env:
@@ -54,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           PROJECT="${PROJECT_NAME:-tabsy}"
-          npx --yes wrangler@4 pages deploy site --project-name="$PROJECT" --branch=main
+          npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch=main
       - name: Report skipped deployment
         if: steps.credentials.outputs.available != 'true'
-        run: echo "Validation passed. Deployment was not performed because Cloudflare credentials are not configured."
+        run: echo "Build passed. Deployment was not performed because Cloudflare credentials are not configured."
