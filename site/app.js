@@ -224,5 +224,7 @@ expenses=function(g){baseExpenses(g);const results=$('#expenseResults');if(!resu
 const tools=document.createElement('button');tools.className='ghost';tools.textContent='Tools';tools.id='toolsBtn';$('.top-actions').insertBefore(tools,$('#exportBtn'));tools.onclick=featureHub;
 runRecurring();
 
+const shortcutAction=new URLSearchParams(location.search).get('action');
+if(shortcutAction==='add-expense')setTimeout(addExpense,0);else if(shortcutAction==='settlements')page='settlements';
 render();
 })();
