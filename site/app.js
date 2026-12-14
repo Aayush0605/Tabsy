@@ -28,7 +28,7 @@ function closeModal(){$('#modalRoot').innerHTML=''}
 function formField(label,name,type='text',value='',attrs=''){return '<div class="field"><label>'+label+'</label><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+' required></div>'}
 function currentMembers(g){return g?g.members:[]}
 function calc(g){
- // All financial arithmetic is performed in integer paise to avoid floating-point drift.
+ // Integer-paise ledger: deterministic allocation for equal, amount and percentage splits.
  const cents=n=>Math.round((Number(n)||0)*100);
  const balCents=Object.fromEntries(g.members.map(m=>[m.id,0]));
  for(const e of g.expenses||[]){
@@ -36,24 +36,36 @@ function calc(g){
   const ids=(e.splitIds?.length?e.splitIds:g.members.map(m=>m.id)).filter(id=>balCents[id]!==undefined);
   if(!ids.length)continue;
   if(balCents[e.payerId]!==undefined)balCents[e.payerId]+=total;
-  const saved=e.splitCents&&typeof e.splitCents==='object'?e.splitCents:null;
-  const savedTotal=saved?ids.reduce((sum,id)=>sum+Math.max(0,Math.round(Number(saved[id])||0)),0):-1;
-  if(saved&&savedTotal===total){
-   ids.forEach(id=>balCents[id]-=Math.max(0,Math.round(Number(saved[id])||0)));
-  }else{
-   const base=Math.floor(total/ids.length),remainder=total-base*ids.length;
-   ids.forEach((id,index)=>balCents[id]-=base+(index<remainder?1:0));
+  let allocations=null;
+  if(e.splitCents&&typeof e.splitCents==='object'){
+   const candidate=ids.map(id=>Math.max(0,Math.round(Number(e.splitCents[id])||0)));
+   if(candidate.reduce((sum,n)=>sum+n,0)===total)allocations=candidate;
   }
+  // Earlier releases stored custom amounts and percentages in the shares field.
+  if(!allocations&&e.shares&&typeof e.shares==='object'&&e.splitMode&&e.splitMode!=='equal'){
+   const candidate=ids.map(id=>cents(e.shares[id]));
+   const delta=total-candidate.reduce((sum,n)=>sum+n,0);
+   if(candidate.every(n=>n>=0)&&Math.abs(delta)<=Math.max(2,ids.length)){
+    const largest=candidate.reduce((best,n,index)=>n>candidate[best]?index:best,0);
+    candidate[largest]+=delta;
+    if(candidate[largest]>=0)allocations=candidate;
+   }
+  }
+  if(!allocations){
+   const base=Math.floor(total/ids.length),remainder=total-base*ids.length;
+   allocations=ids.map((_,index)=>base+(index<remainder?1:0));
+  }
+  ids.forEach((id,index)=>balCents[id]-=allocations[index]);
  }
  for(const p of g.payments||[]){
   const amount=cents(p.amount);
   if(balCents[p.fromId]!==undefined)balCents[p.fromId]+=amount;
   if(balCents[p.toId]!==undefined)balCents[p.toId]-=amount;
  }
- const bal=Object.fromEntries(Object.entries(balCents).map(([id,v])=>[id,v/100]));
+ const bal=Object.fromEntries(Object.entries(balCents).map(([id,value])=>[id,value/100]));
  const debtors=[],creditors=[];
- Object.entries(balCents).forEach(([id,v])=>{if(v<0)debtors.push({id,cents:-v});if(v>0)creditors.push({id,cents:v})});
- debtors.sort((a,b)=>b.cents-a.cents);creditors.sort((a,b)=>b.cents-a.cents);
+ Object.entries(balCents).forEach(([id,value])=>{if(value<0)debtors.push({id,cents:-value});if(value>0)creditors.push({id,cents:value})});
+ debtors.sort((x,y)=>y.cents-x.cents);creditors.sort((x,y)=>y.cents-x.cents);
  const transfers=[];let i=0,j=0;
  while(i<debtors.length&&j<creditors.length){
   const amount=Math.min(debtors[i].cents,creditors[j].cents);
