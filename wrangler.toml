@@ -2,6 +2,11 @@ name = "tabsy"
 main = "worker/index.js"
 compatibility_date = "2026-12-14"
 
+[[d1_databases]]
+binding = "TABSY_DB"
+database_name = "tabsy-groups"
+database_id = "a316fa44-c4db-45ee-9822-7088c1097926"
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"
