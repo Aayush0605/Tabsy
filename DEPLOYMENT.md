@@ -1,26 +1,32 @@
 # Tabsy deployment
 
-Tabsy's trial web client is intended to be a static PWA served from `site/`.
+The trial web client is a static, offline-capable PWA in site/. It requires no build step and no authentication secrets.
 
 ## Cloudflare Pages (Git integration)
 
-1. Create a Pages project and connect this repository.
-2. Production branch: `main`.
-3. Framework preset: `None`.
-4. Build command: leave empty when the dashboard permits it. If it requires a command, use `echo "No build required"`.
-5. Build output directory: `site`.
-6. Do not enter a separate `wrangler deploy` command for a Pages Git-integration project.
+1. Create a Cloudflare Pages project and connect Aayush0605/Tabsy.
+2. Production branch: main.
+3. Framework preset: None.
+4. Build command: leave empty (or use echo "No build required" if the dashboard requires a command).
+5. Build output directory: site.
+6. Save and deploy.
 
-The root `wrangler.toml` declares the Pages output directory for Wrangler-based workflows. It does not itself deploy the site.
+Subsequent pushes to main should trigger a new Pages deployment automatically after Git integration is configured.
 
 ## Cloudflare Pages CLI
 
-After installing/authenticating Wrangler and creating the Pages project:
+After installing Wrangler and authenticating with Cloudflare:
 
 ```bash
 npx wrangler pages deploy site --project-name=tabsy
 ```
 
-## Important repository status
+The root wrangler.toml records the Pages output directory; it does not independently deploy the project.
 
-This commit adds deployment scaffolding only. The full application source archive has not yet been expanded into this repository, so a working app deployment must wait until the PWA files (including `site/index.html`, `site/app.js`, `site/manifest.json`, and `site/sw.js`) are committed.
+## Before inviting testers
+
+- Confirm the Pages deployment is successful and opens over HTTPS.
+- Install the PWA on Android and desktop.
+- Test airplane-mode launch after the first online visit.
+- Export a JSON backup and verify restore.
+- Remember that trial data is stored locally per browser/device; there is no cloud sync or account recovery.
