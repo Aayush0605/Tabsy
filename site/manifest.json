@@ -1,12 +1,12 @@
 {
-  "name": "Tabsy — Shared Expenses",
+  "name": "Tabsy — Split & Settle",
   "short_name": "Tabsy",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#edf2ed",
-  "theme_color": "#e9f0e9",
-  "description": "Simple shared expenses for groups.",
+  "background_color": "#090D16",
+  "theme_color": "#090D16",
+  "description": "A polished, offline-first group expense splitting and settlement PWA.",
   "icons": [
     {
       "src": "./icon.svg",
@@ -28,5 +28,6 @@
       "description": "View who owes whom",
       "url": "./?action=settlements"
     }
-  ]
+  ],
+  "orientation": "any"
 }
