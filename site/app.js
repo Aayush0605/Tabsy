@@ -31,6 +31,7 @@ function calc(g){
  // Integer-paise ledger: deterministic allocation for equal, amount and percentage splits.
  const cents=n=>Math.round((Number(n)||0)*100);
  const balCents=Object.fromEntries(g.members.map(m=>[m.id,0]));
+ const pairwise=Object.fromEntries(g.members.map(m=>[m.id,Object.fromEntries(g.members.map(n=>[n.id,0]))]));
  for(const e of g.expenses||[]){
   const total=cents(e.amount);
   const ids=(e.splitIds?.length?e.splitIds:g.members.map(m=>m.id)).filter(id=>balCents[id]!==undefined);
@@ -55,12 +56,13 @@ function calc(g){
    const base=Math.floor(total/ids.length),remainder=total-base*ids.length;
    allocations=ids.map((_,index)=>base+(index<remainder?1:0));
   }
-  ids.forEach((id,index)=>balCents[id]-=allocations[index]);
+  ids.forEach((id,index)=>{balCents[id]-=allocations[index];if(id!==e.payerId&&pairwise[id]?.[e.payerId]!==undefined)pairwise[id][e.payerId]+=allocations[index]});
  }
  for(const p of g.payments||[]){
   const amount=cents(p.amount);
   if(balCents[p.fromId]!==undefined)balCents[p.fromId]+=amount;
   if(balCents[p.toId]!==undefined)balCents[p.toId]-=amount;
+  if(pairwise[p.fromId]?.[p.toId]!==undefined)pairwise[p.fromId][p.toId]-=amount;
  }
  const bal=Object.fromEntries(Object.entries(balCents).map(([id,value])=>[id,value/100]));
  const debtors=[],creditors=[];
@@ -73,7 +75,8 @@ function calc(g){
   debtors[i].cents-=amount;creditors[j].cents-=amount;
   if(debtors[i].cents===0)i++;if(creditors[j].cents===0)j++;
  }
- return {bal,transfers,total:(g.expenses||[]).reduce((sum,e)=>sum+cents(e.amount),0)/100};
+ const direct=[];g.members.forEach((from,index)=>g.members.slice(index+1).forEach(to=>{const net=pairwise[from.id][to.id]-pairwise[to.id][from.id];if(net>0)direct.push({from:from.id,to:to.id,amount:net/100});else if(net<0)direct.push({from:to.id,to:from.id,amount:-net/100})}));
+ return {bal,transfers,direct,total:(g.expenses||[]).reduce((sum,e)=>sum+cents(e.amount),0)/100};
 }
 function personName(g,id){return g.members.find(m=>m.id===id)?.name||'Removed member'}
 function render(){
@@ -335,6 +338,34 @@ people=function(g){
     g.fundSpends=g.fundSpends.filter(x=>x.id!==b.dataset.fundSpendDelete);
     save();toast('Fund spending removed');
   });
+};
+
+
+// BillBuddy-style visual analytics: category donut and last-seven-days trend.
+const renderTabsyCharts=(g)=>{
+ const cats={};(g.expenses||[]).forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Math.round(Number(e.amount||0)*100)});
+ const entries=Object.entries(cats).sort((x,y)=>y[1]-x[1]),sum=entries.reduce((n,x)=>n+x[1],0);
+ const palette=['#7c8cff','#31c48d','#f59e0b','#f87171','#38bdf8','#c084fc','#fb7185','#94a3b8'];
+ const radius=42,circ=2*Math.PI*radius;let offset=0;
+ const rings=entries.map(([name,value],i)=>{const len=sum?value/sum*circ:0,part='<circle cx="60" cy="60" r="'+radius+'" fill="none" stroke="'+palette[i%palette.length]+'" stroke-width="13" stroke-dasharray="'+len+' '+(circ-len)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 60 60)"/>';offset+=len;return part}).join('');
+ const donut='<svg viewBox="0 0 120 120" role="img" aria-label="Spending by category"><circle cx="60" cy="60" r="'+radius+'" fill="none" stroke="var(--line)" stroke-width="13"/>'+rings+'<text x="60" y="57" text-anchor="middle" fill="var(--ink)" font-size="11" font-weight="700">'+(entries.length?entries.length+' cats':'No data')+'</text><text x="60" y="70" text-anchor="middle" fill="var(--muted)" font-size="7">categories</text></svg>';
+ const legend=entries.map(([name,value],i)=>'<div class="row"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+palette[i%palette.length]+';margin-right:8px"></i>'+esc(name)+'</span><strong>'+money(value/100)+'</strong></div>').join('')||'<div class="empty">Add expenses to see the category breakdown.</div>';
+ const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')});
+ const vals=days.map(day=>(g.expenses||[]).filter(e=>e.date===day).reduce((n,e)=>n+Number(e.amount||0),0)),max=Math.max(1,...vals);
+ const points=vals.map((v,i)=>(12+i*39)+','+(92-v/max*68)).join(' ');
+ const labels=days.map(day=>'<span>'+new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})+'</span>').join('');
+ const trend='<svg viewBox="0 0 246 104" preserveAspectRatio="none" role="img" aria-label="Daily spending trend"><path d="M12 92 H246" stroke="var(--line)" stroke-width="1"/><polyline points="'+points+'" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+vals.map((v,i)=>'<circle cx="'+(12+i*39)+'" cy="'+(92-v/max*68)+'" r="3.5" fill="var(--accent)"/>').join('')+'</svg><div class="muted" style="display:flex;justify-content:space-between;font-size:11px">'+labels+'</div>';
+ return '<div class="content-grid" style="margin-top:14px"><section class="card"><h3>Spending by category</h3><div style="display:grid;grid-template-columns:132px 1fr;align-items:center;gap:12px">'+donut+'<div>'+legend+'</div></div></section><section class="card"><h3>Daily spending · last 7 days</h3>'+trend+'</section></div>';
+};
+const renderInsightsBeforeCharts=insights;
+insights=function(g,c){renderInsightsBeforeCharts(g,c);$('#pageContent').insertAdjacentHTML('beforeend',renderTabsyCharts(g));};
+const renderSettlementsBeforeDirect=settlements;
+settlements=function(g,c){
+ renderSettlementsBeforeDirect(g,c);
+ const direct=(c.direct||[]);
+ const section=document.createElement('section');section.className='card';section.style.marginTop='14px';
+ section.innerHTML='<div class="section-title"><h3>Direct pairwise balances</h3><span class="pill">Detailed view</span></div>'+(direct.length?direct.map(x=>'<div class="row"><strong>'+esc(personName(g,x.from))+' owes '+esc(personName(g,x.to))+'</strong><span class="amount">'+money(x.amount)+'</span></div>').join(''):'<div class="empty">No outstanding direct balances.</div>');
+ $('#pageContent').appendChild(section);
 };
 
 render();
