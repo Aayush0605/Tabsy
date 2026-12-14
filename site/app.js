@@ -153,7 +153,7 @@ const baseSave=save;
 save=function(){
  try{
   const old=localStorage.getItem(KEY);
-  if(old && old!==JSON.stringify(state))try{localStorage.setItem(KEY+'-recovery',old)}catch(_){}
+  if(old && old.length<1500000 && old!==JSON.stringify(state))try{localStorage.setItem(KEY+'-recovery',old)}catch(_){}
   const g=group(),oldG=old?JSON.parse(old).groups?.find(x=>x.id===g?.id):null;
   if(g){
    const changes=[];
