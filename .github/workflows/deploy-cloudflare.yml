@@ -1,0 +1,51 @@
+name: Deploy Tabsy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tabsy-cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate static PWA
+        run: |
+          set -euo pipefail
+          test -s site/index.html
+          test -s site/app.js
+          test -s site/manifest.json
+          test -s site/sw.js
+          test -s site/icon.svg
+          node --check site/app.js
+          node --check site/sw.js
+          python3 -m json.tool site/manifest.json >/dev/null
+          grep -q 'manifest.json' site/index.html
+          grep -q 'app.js' site/index.html
+      - name: Confirm deployment credentials exist
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CF_TOKEN" || { echo "::error::Add CLOUDFLARE_API_TOKEN in GitHub repository Actions secrets."; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Add CLOUDFLARE_ACCOUNT_ID in GitHub repository Actions secrets."; exit 1; }
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT_NAME: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}
+        run: |
+          set -euo pipefail
+          PROJECT="${PROJECT_NAME:-tabsy}"
+          npx --yes wrangler@4 pages deploy site --project-name="$PROJECT" --branch=main
