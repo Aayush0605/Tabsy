@@ -28,13 +28,40 @@ function closeModal(){$('#modalRoot').innerHTML=''}
 function formField(label,name,type='text',value='',attrs=''){return '<div class="field"><label>'+label+'</label><input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+' required></div>'}
 function currentMembers(g){return g?g.members:[]}
 function calc(g){
- const bal=Object.fromEntries(g.members.map(m=>[m.id,0]));
- for(const e of g.expenses){const ids=e.splitIds?.length?e.splitIds:g.members.map(m=>m.id);if(!ids.length)continue;const share=Number(e.amount)/ids.length;if(bal[e.payerId]!==undefined)bal[e.payerId]+=Number(e.amount);ids.forEach(id=>{if(bal[id]!==undefined)bal[id]-=share})}
- for(const p of (g.payments||[])){if(bal[p.fromId]!==undefined)bal[p.fromId]+=Number(p.amount);if(bal[p.toId]!==undefined)bal[p.toId]-=Number(p.amount)}
- const debtors=[],creditors=[];Object.entries(bal).forEach(([id,v])=>{if(v<-.005)debtors.push({id,amount:-v});if(v>.005)creditors.push({id,amount:v})});
- debtors.sort((a,b)=>b.amount-a.amount);creditors.sort((a,b)=>b.amount-a.amount);
- const transfers=[];let i=0,j=0;while(i<debtors.length&&j<creditors.length){const x=Math.min(debtors[i].amount,creditors[j].amount);if(x>.005)transfers.push({from:debtors[i].id,to:creditors[j].id,amount:x});debtors[i].amount-=x;creditors[j].amount-=x;if(debtors[i].amount<.005)i++;if(creditors[j].amount<.005)j++}
- return {bal,transfers,total:g.expenses.reduce((s,e)=>s+Number(e.amount),0)}
+ // All financial arithmetic is performed in integer paise to avoid floating-point drift.
+ const cents=n=>Math.round((Number(n)||0)*100);
+ const balCents=Object.fromEntries(g.members.map(m=>[m.id,0]));
+ for(const e of g.expenses||[]){
+  const total=cents(e.amount);
+  const ids=(e.splitIds?.length?e.splitIds:g.members.map(m=>m.id)).filter(id=>balCents[id]!==undefined);
+  if(!ids.length)continue;
+  if(balCents[e.payerId]!==undefined)balCents[e.payerId]+=total;
+  const saved=e.splitCents&&typeof e.splitCents==='object'?e.splitCents:null;
+  const savedTotal=saved?ids.reduce((sum,id)=>sum+Math.max(0,Math.round(Number(saved[id])||0)),0):-1;
+  if(saved&&savedTotal===total){
+   ids.forEach(id=>balCents[id]-=Math.max(0,Math.round(Number(saved[id])||0)));
+  }else{
+   const base=Math.floor(total/ids.length),remainder=total-base*ids.length;
+   ids.forEach((id,index)=>balCents[id]-=base+(index<remainder?1:0));
+  }
+ }
+ for(const p of g.payments||[]){
+  const amount=cents(p.amount);
+  if(balCents[p.fromId]!==undefined)balCents[p.fromId]+=amount;
+  if(balCents[p.toId]!==undefined)balCents[p.toId]-=amount;
+ }
+ const bal=Object.fromEntries(Object.entries(balCents).map(([id,v])=>[id,v/100]));
+ const debtors=[],creditors=[];
+ Object.entries(balCents).forEach(([id,v])=>{if(v<0)debtors.push({id,cents:-v});if(v>0)creditors.push({id,cents:v})});
+ debtors.sort((a,b)=>b.cents-a.cents);creditors.sort((a,b)=>b.cents-a.cents);
+ const transfers=[];let i=0,j=0;
+ while(i<debtors.length&&j<creditors.length){
+  const amount=Math.min(debtors[i].cents,creditors[j].cents);
+  if(amount>0)transfers.push({from:debtors[i].id,to:creditors[j].id,amount:amount/100});
+  debtors[i].cents-=amount;creditors[j].cents-=amount;
+  if(debtors[i].cents===0)i++;if(creditors[j].cents===0)j++;
+ }
+ return {bal,transfers,total:(g.expenses||[]).reduce((sum,e)=>sum+cents(e.amount),0)/100};
 }
 function personName(g,id){return g.members.find(m=>m.id===id)?.name||'Removed member'}
 function render(){
@@ -62,7 +89,10 @@ function people(g){
  $('#addPerson').onclick=addPerson;$('#addContribution').onclick=addContribution;document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(g.members.length<=1){toast('A group needs at least one member');return}if(!confirm('Remove this member? Past expenses remain recorded.'))return;g.members=g.members.filter(m=>m.id!==b.dataset.remove);save()})
 }
 function settlements(g,c){
- $('#pageContent').innerHTML='<div class="card"><div class="section-title"><h3>Suggested transfers</h3><span class="pill">Simplified</span></div>'+(c.transfers.length?c.transfers.map(t=>'<div class="row"><div><strong>'+esc(personName(g,t.from))+' <span class="muted">pays</span> '+esc(personName(g,t.to))+'</strong><small>To settle shared expenses</small></div><span class="amount">'+money(t.amount)+'</span></div>').join(''):'<div class="empty">Everyone is settled up. Add expenses to calculate balances.</div>')+'<p class="notice">These are calculated suggestions. Recording a payment does not alter original expenses or balances in this version.</p></div>'
+ const summary=c.transfers.map(t=>personName(g,t.from)+' pays '+personName(g,t.to)+' '+money(t.amount)).join('\\n');
+ $('#pageContent').innerHTML='<div class="card"><div class="section-title"><h3>Suggested transfers</h3><span class="pill">Minimum transfers</span></div>'+(c.transfers.length?c.transfers.map(t=>'<div class="row"><div><strong>'+esc(personName(g,t.from))+' <span class="muted">pays</span> '+esc(personName(g,t.to))+'</strong><small>To settle shared expenses</small></div><span class="amount">'+money(t.amount)+'</span></div>').join(''):'<div class="empty">Everyone is settled up. Add expenses to calculate balances.</div>')+'<div class="actions"><button id="recordSettlement">＋ Record payment</button><button class="secondary" id="copySettlement">Copy settlement summary</button></div><p class="notice">Payments are recorded separately from original expenses and immediately update everyone’s balances.</p></div><div class="card" style="margin-top:14px"><div class="section-title"><h3>Payment history</h3><span class="pill">'+(g.payments||[]).length+' payments</span></div>'+((g.payments||[]).slice().reverse().map(p=>'<div class="row"><div><strong>'+esc(personName(g,p.fromId))+' paid '+esc(personName(g,p.toId))+'</strong><small>'+esc(p.date||'')+(p.note?' · '+esc(p.note):'')+'</small></div><span class="amount">'+money(p.amount)+'</span></div>').join('')||'<div class="empty">No payments recorded yet.</div>')+'</div>';
+ $('#recordSettlement').onclick=()=>recordPayment(g);
+ $('#copySettlement').onclick=async()=>{const textValue=summary||'Everyone is settled up.';try{await navigator.clipboard.writeText(textValue);toast('Settlement summary copied')}catch(_){toast('Clipboard access unavailable')}};
 }
 function insights(g,c){
  const sums={};g.expenses.forEach(e=>{const k=e.date.slice(0,7);sums[k]=(sums[k]||0)+Number(e.amount)});const months=Object.keys(sums).sort().slice(-6),max=Math.max(1,...months.map(m=>sums[m]));
