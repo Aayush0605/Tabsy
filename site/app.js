@@ -93,5 +93,7 @@ function printReport(){
  w.document.write('<!doctype html><html><head><title>Tabsy report</title><style>body{font:14px Arial;padding:28px;color:#222}h1{margin-bottom:4px}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{text-align:left;padding:9px;border-bottom:1px solid #ddd}.stats{display:flex;gap:28px;margin:20px 0}.stats strong{display:block;font-size:20px}</style></head><body><h1>Tabsy · '+esc(g.name)+'</h1><p>Group report · '+today()+'</p><div class="stats"><div>Total expenses<strong>'+money(c.total)+'</strong></div><div>Members<strong>'+g.members.length+'</strong></div><div>Recorded payments<strong>'+money((g.payments||[]).reduce((s,p)=>s+Number(p.amount),0))+'</strong></div></div><h2>Expenses</h2><table><thead><tr><th>Date</th><th>Description</th><th>Paid by</th><th>Amount</th></tr></thead><tbody>'+rows+'</tbody></table><h2>Current balances</h2><table><tbody>'+g.members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+money(c.bal[m.id]||0)+'</td></tr>').join('')+'</tbody></table><script>window.onload=()=>window.print()</scr'+'ipt></body></html>');w.document.close();
 }
 
+const priorInsights=insights;
+insights=function(g,c){priorInsights(g,c);const actions=document.querySelector('#pageContent .actions');if(actions&&!$('#printBtn')){const b=document.createElement('button');b.className='secondary';b.id='printBtn';b.textContent='Print report / Save PDF';actions.appendChild(b);b.onclick=printReport}};
 render();if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
