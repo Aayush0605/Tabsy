@@ -16,15 +16,14 @@ The root `wrangler.toml` is the source of truth. It deploys `worker/index.js` an
 
 ## Enable group invitations (one-time Cloudflare setup)
 
-The group API requires a D1 database:
+The group API requires a D1 database and a binding in `wrangler.toml`.
 
 1. In Cloudflare Dashboard, open **Workers & Pages → D1 SQL Database** and create a database named `tabsy-groups`.
-2. Open that database's **Console** and run the SQL from `migrations/0001_shared_groups.sql` (copy/paste the complete file).
-3. Open **Workers & Pages → tabsy → Settings → Bindings**.
-4. Add a **D1 database** binding with variable name exactly `TABSY_DB` and select `tabsy-groups`.
-5. Save and redeploy the `tabsy` Worker.
+2. Open the database overview and copy its **Database ID**. Send that ID to the project maintainer so it can be added to `wrangler.toml` as the `TABSY_DB` binding. Do not add a dashboard-only binding or redeploy before this configuration is committed.
+3. Open the database's **Console** and run the complete SQL from `migrations/0001_shared_groups.sql`.
+4. Once the binding configuration is committed, Cloudflare Workers Builds will deploy the Worker with D1 access.
 
-Until the binding exists, the app itself still loads, but invite and join API requests return a clear configuration error. The Worker code and static PWA are deployed together.
+Until the binding is configured and deployed, the PWA loads normally but invite and join API requests return a configuration error.
 
 ## Local deployment
 
