@@ -13,14 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build and validate deployable site
+      - name: Build and validate deployable PWA
         run: |
           set -euo pipefail
           npm run build
@@ -30,30 +30,18 @@ jobs:
           test -s dist/sw.js
           test -s dist/icon.svg
           node --check site/app.js
-          node --check site/sw.js
+          node --check dist/sw.js
           python3 -m json.tool site/manifest.json >/dev/null
-      - name: Check deployment credentials
-        id: credentials
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Cloudflare deploy skipped. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets and variables > Actions to enable deployment."
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Deploy to Cloudflare Pages
-        if: steps.credentials.outputs.available == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT_NAME: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}
         run: |
           set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID GitHub Actions secret. Add both under repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
           PROJECT="${PROJECT_NAME:-tabsy}"
           npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch=main
-      - name: Report skipped deployment
-        if: steps.credentials.outputs.available != 'true'
-        run: echo "Build passed. Deployment was not performed because Cloudflare credentials are not configured."
