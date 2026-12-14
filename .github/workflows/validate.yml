@@ -20,6 +20,7 @@ jobs:
           node-version: 22
       - name: Build deployable site
         run: |
+          set -euo pipefail
           npm run build
           test -s dist/index.html
           test -s dist/app.js
@@ -30,9 +31,10 @@ jobs:
         run: |
           node --check site/app.js
           node --check site/sw.js
+          node --check dist/sw.js
           python3 -m json.tool site/manifest.json > /dev/null
       - name: PWA entry point checks
         run: |
           grep -q 'manifest.json' site/index.html
           grep -q 'app.js' site/index.html
-          grep -q 'serviceWorker.register' site/app.js
+          grep -q "serviceWorker.register('./sw.js')" site/index.html
