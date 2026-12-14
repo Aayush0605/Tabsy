@@ -33,14 +33,20 @@ jobs:
           python3 -m json.tool site/manifest.json >/dev/null
           grep -q 'manifest.json' site/index.html
           grep -q 'app.js' site/index.html
-      - name: Confirm deployment credentials exist
+      - name: Check deployment credentials
+        id: credentials
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          test -n "$CF_TOKEN" || { echo "::error::Add CLOUDFLARE_API_TOKEN in GitHub repository Actions secrets."; exit 1; }
-          test -n "$CF_ACCOUNT" || { echo "::error::Add CLOUDFLARE_ACCOUNT_ID in GitHub repository Actions secrets."; exit 1; }
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Cloudflare deploy skipped. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets and variables > Actions to enable deployment."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Deploy to Cloudflare Pages
+        if: steps.credentials.outputs.available == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -49,3 +55,6 @@ jobs:
           set -euo pipefail
           PROJECT="${PROJECT_NAME:-tabsy}"
           npx --yes wrangler@4 pages deploy site --project-name="$PROJECT" --branch=main
+      - name: Report skipped deployment
+        if: steps.credentials.outputs.available != 'true'
+        run: echo "Validation passed. Deployment was not performed because Cloudflare credentials are not configured."
