@@ -1,52 +1,63 @@
 # Tabsy
 
-Tabsy is a local-first group expense tracker for shared trips, events, homes and everyday group spending.
+Tabsy is a local-first group expense splitter delivered as an installable Progressive Web App (PWA).
 
-## Trial release
+## Current trial build
 
-The first trial is an installable, offline-capable Progressive Web App. Authentication is intentionally excluded: no email OTP, Google Sign-In, or account setup is required. Data is stored in the browser on the device.
+- No sign-in or email authentication in this trial release.
+- Group creation and switching.
+- Member management.
+- Add, edit, and delete expenses.
+- Equal expense splitting with payer credits.
+- Simplified settlement suggestions.
+- Shared-fund contributions.
+- Monthly insights.
+- JSON backup/restore and CSV expense export.
+- Browser-local persistence and PWA service-worker caching.
 
-### Included in this PWA trial
+## Deploy to Cloudflare Pages
 
-- Create and switch between multiple groups.
-- Add and remove group members.
-- Record expenses, choose the payer, date and people sharing each expense.
-- Calculate member balances from recorded expenses.
-- Generate simplified suggested settlement transfers.
-- Record member contributions to a shared fund.
-- View recent transactions, monthly spending and payer totals.
-- Export expense CSV and full JSON backup; restore a JSON backup.
-- Light/dark appearance, responsive mobile navigation and offline shell caching.
+This repository is configured to publish the static PWA from `site/`. There is no build step.
 
-### Important trial limitations
+### Cloudflare Pages settings (Git integration)
 
-- Data is local to the browser/device. Clearing browser storage can erase it; export backups regularly.
-- There is no cloud sync or multi-device collaboration in this trial.
-- Suggested settlements are calculations only; recording actual settlement payments is not yet supported.
-- Shared-fund contributions are tracked separately and are not automatically applied to expense balances.
-- This is a trial PWA, not yet a signed Android release.
+- Production branch: `main`
+- Framework preset: `None`
+- Build command: leave blank
+- Build output directory: `site`
+- Root directory: leave blank (repository root)
+
+### Automatic deployment with GitHub Actions
+
+The workflow at `.github/workflows/deploy-cloudflare.yml` validates the PWA and deploys it on pushes to `main`.
+
+Add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+1. `CLOUDFLARE_API_TOKEN` — token with Cloudflare Pages edit permissions.
+2. `CLOUDFLARE_ACCOUNT_ID` — your Cloudflare account ID.
+3. `CLOUDFLARE_PROJECT_NAME` — optional; defaults to `tabsy`. The Pages project must already exist.
+
+Then push to `main` or run the workflow manually from the Actions tab.
 
 ## Run locally
 
-Serve the site directory with any static HTTP server. For example:
+Serve the `site/` directory with any static HTTP server, for example:
 
 ```bash
-python -m http.server 8080 --directory site
+python -m http.server 8000 --directory site
 ```
 
-Then open http://localhost:8080. Service workers require localhost or HTTPS.
+Open http://localhost:8000.
 
-## Cloudflare Pages
+## Data and limitations
 
-Connect this repository to Cloudflare Pages:
+- Data is stored in the browser on the current device. Clearing browser storage can remove it; export a JSON backup regularly.
+- This trial build does not provide cloud sync or multi-device collaboration.
+- It does not process payments or record completed bank transfers.
+- Shared-fund contributions are tracked separately from expense settlement balances.
+- Authentication is intentionally deferred.
+- Cloudflare deployment requires the account secrets above or a one-time Cloudflare Pages Git integration setup.
 
-- Production branch: main
-- Framework preset: None
-- Build command: empty (or echo "No build required" if required)
-- Build output directory: site
+## Android project
 
-See DEPLOYMENT.md.
-
-## Privacy
-
-No authentication or remote database is used by this PWA. Group information and expenses remain in browser local storage unless the user exports and shares a backup. Do not commit real user data, signing keys, private keys, service-account credentials, or local environment files.
+The Android application is a separate Gradle project and is not built or deployed by Cloudflare Pages. Cloudflare serves only the PWA in `site/`.
