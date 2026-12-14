@@ -7,7 +7,18 @@ const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getF
 const seed=()=>({version:1,activeGroupId:null,groups:[]});
 let state=load(),page='overview';
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.groups))return v}catch(e){}return seed()}
-function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+const BACKUP_DB='tabsy-browser-backups',BACKUP_STORE='snapshots';
+function backupDB(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(new Error('IndexedDB unavailable'));const req=indexedDB.open(BACKUP_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(BACKUP_STORE))db.createObjectStore(BACKUP_STORE,{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function writeBrowserBackup(snapshot){try{const db=await backupDB();await new Promise((resolve,reject)=>{const tx=db.transaction(BACKUP_STORE,'readwrite'),store=tx.objectStore(BACKUP_STORE);store.put({id:Date.now(),savedAt:new Date().toISOString(),data:JSON.parse(JSON.stringify(snapshot))});const all=store.getAll();all.onsuccess=()=>all.result.sort((a,b)=>b.id-a.id).slice(12).forEach(x=>store.delete(x.id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){try{localStorage.setItem(KEY+'-recovery',JSON.stringify(snapshot))}catch(_){console.warn('Tabsy automatic backup could not be saved',e)}}}
+async function restoreBrowserBackup(){try{const db=await backupDB(),items=await new Promise((resolve,reject)=>{const req=db.transaction(BACKUP_STORE,'readonly').objectStore(BACKUP_STORE).getAll();req.onsuccess=()=>resolve(req.result.sort((a,b)=>b.id-a.id));req.onerror=()=>reject(req.error)});db.close();if(!items.length)return toast('No automatic browser backups found');const latest=items[0];if(!confirm('Restore the automatic backup from '+new Date(latest.savedAt).toLocaleString()+'? Current data will be replaced.'))return;state=latest.data;localStorage.setItem(KEY,JSON.stringify(state));render();toast('Browser backup restored')}catch(e){const raw=localStorage.getItem(KEY+'-recovery');if(!raw)return toast('No automatic browser backup is available');try{const snapshot=JSON.parse(raw);if(!confirm('Restore the local recovery copy? Current data will be replaced.'))return;state=snapshot;localStorage.setItem(KEY,raw);render();toast('Local recovery restored')}catch(_){toast('Local recovery copy is damaged')}}}
+let shareTimers=new Map(),shareBusy=new Set();
+function syncSharedGroup(g){if(!g?.shareCode||!navigator.onLine)return;const code=g.shareCode;clearTimeout(shareTimers.get(code));shareTimers.set(code,setTimeout(async()=>{shareTimers.delete(code);if(shareBusy.has(code))return;shareBusy.add(code);try{const response=await fetch('/api/groups/'+encodeURIComponent(code),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({group:g})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Group sync failed');g._sharedUpdatedAt=data.updatedAt}catch(error){console.warn('Tabsy group sync:',error);toast('Could not sync group. Your changes are saved on this device.')}finally{shareBusy.delete(code)}},650))}
+async function createGroupInvite(){const g=group();if(!g)return toast('Create a group first');if(g.shareCode)return showGroupInvite(g);try{const response=await fetch('/api/groups',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({group:g})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create invite');g.shareCode=data.code;g._sharedUpdatedAt=data.updatedAt;save();showGroupInvite(g)}catch(error){toast(error.message||'Group sharing is not available yet')}}
+function showGroupInvite(g){const code=g.shareCode,link=location.origin+location.pathname+'?join='+encodeURIComponent(code);modal('Invite people to '+esc(g.name),'<p class="muted">Anyone with this code can view and edit this group, including expenses, contributions, payments and fund records.</p><div class="card"><small class="muted">Unique group code</small><div class="stat-value" style="letter-spacing:4px">'+esc(code)+'</div></div><div class="field"><label>Invite link</label><input id="groupInviteLink" readonly value="'+esc(link)+'"></div><div class="actions"><button id="copyGroupCode">Copy code</button><button class="secondary" id="copyGroupLink">Copy invite link</button></div><p class="notice">Keep this invite private. Treat it like a group password.</p>');$('#copyGroupCode').onclick=()=>copyInvite(code);$('#copyGroupLink').onclick=()=>copyInvite(link)}
+async function copyInvite(value){try{await navigator.clipboard.writeText(value);toast('Copied to clipboard')}catch(_){const input=document.createElement('textarea');input.value=value;document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();toast('Copied to clipboard')}}
+function joinGroupUI(prefill=''){modal('Join a group','<p class="muted">Enter the unique code shared by a group member.</p><form id="joinGroupForm" class="form-grid">'+formField('10-character invite code','code','text',prefill,'maxlength="10" autocapitalize="characters" autocomplete="off"')+'<div class="field full"><button>Join group</button></div></form>');$('#joinGroupForm').onsubmit=async e=>{e.preventDefault();const code=String(new FormData(e.target).get('code')||'').trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{10}$/.test(code))return toast('Enter a valid 10-character code');const button=e.target.querySelector('button');button.disabled=true;button.textContent='Joining…';try{const response=await fetch('/api/groups/'+encodeURIComponent(code));const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not find group');const incoming=data.group;if(!incoming||!Array.isArray(incoming.members)||!Array.isArray(incoming.expenses))throw new Error('Group data is invalid');incoming.shareCode=code;incoming._sharedUpdatedAt=data.updatedAt;const existing=state.groups.findIndex(x=>x.shareCode===code||x.id===incoming.id);if(existing>=0)state.groups[existing]=incoming;else state.groups.push(incoming);state.activeGroupId=incoming.id;closeModal();save();toast('Joined '+incoming.name)}catch(error){button.disabled=false;button.textContent='Join group';toast(error.message||'Could not join group')}}}
+async function refreshSharedGroup(){const g=group();if($('#modalRoot')?.innerHTML||!g?.shareCode||!navigator.onLine||shareBusy.has(g.shareCode)||shareTimers.has(g.shareCode))return;try{const response=await fetch('/api/groups/'+encodeURIComponent(g.shareCode),{cache:'no-store'});if(!response.ok)return;const data=await response.json();if(!data.group||!data.updatedAt||data.updatedAt<=String(g._sharedUpdatedAt||''))return;const incoming=data.group;incoming.shareCode=g.shareCode;incoming._sharedUpdatedAt=data.updatedAt;const index=state.groups.findIndex(x=>x.id===g.id);if(index>=0){state.groups[index]=incoming;localStorage.setItem(KEY,JSON.stringify(state));writeBrowserBackup(state);render()}}catch(error){console.warn('Tabsy refresh:',error)}}
+function save(){const snapshot=JSON.stringify(state);localStorage.setItem(KEY,snapshot);try{localStorage.setItem(KEY+'-recovery',snapshot)}catch(_){}writeBrowserBackup(state);syncSharedGroup(group());render()}
 function group(){return state.groups.find(g=>g.id===state.activeGroupId)||state.groups[0]||null}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){$('#toastRoot').innerHTML='<div class="toast">'+esc(s)+'</div>';setTimeout(()=>$('#toastRoot').innerHTML='',2300)}
@@ -201,7 +212,7 @@ function budgetUI(g){
 function activityUI(g){modal('Activity history',(g.activity||[]).slice().reverse().map(x=>'<div class="row"><div><strong>'+esc(x.text)+'</strong><small>'+esc(new Date(x.at).toLocaleString())+'</small></div></div>').join('')||'<div class="empty">Activity appears here as records change.</div>')}
 function currencyUI(g){modal('Group currency','<p class="muted">This changes display currency only. Existing amounts are not converted.</p><form id="currencyForm"><div class="field"><label>Currency</label><select name="currency">'+CURRENCIES.map(c=>'<option '+((g.currency||'INR')===c?'selected':'')+'>'+c+'</option>').join('')+'</select></div><div class="actions"><button>Save</button></div></form>');$('#currencyForm').onsubmit=e=>{e.preventDefault();g.currency=new FormData(e.target).get('currency');closeModal();save();toast('Currency updated')}}
 function convertUI(){modal('Currency calculator','<form id="convertForm" class="form-grid">'+formField('Amount','amount','number','','step="any"')+'<div class="field"><label>From</label><select name="from">'+CURRENCIES.map(c=>'<option>'+c+'</option>').join('')+'</select></div><div class="field"><label>To</label><select name="to">'+CURRENCIES.map(c=>'<option '+(c==='INR'?'selected':'')+'>'+c+'</option>').join('')+'</select></div>'+formField('Rate (1 from = ? to)','rate','number','','step="any" min="0.0000001"')+'<div class="field full"><button>Convert</button><strong id="conversionResult"></strong></div></form><p class="notice">Enter a current exchange rate manually; no live rate feed is used.</p>');$('#convertForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);$('#conversionResult').textContent=(Number(d.get('amount'))*Number(d.get('rate'))).toLocaleString(undefined,{maximumFractionDigits:2})+' '+d.get('to')}}
-function recoverLocal(){const raw=localStorage.getItem(KEY+'-recovery');if(!raw)return toast('No recovery snapshot found');if(!confirm('Restore the previous automatic snapshot? Current data will be replaced.'))return;try{const v=JSON.parse(raw);if(!Array.isArray(v.groups))throw Error();state=v;save();closeModal();toast('Previous data restored')}catch(_){toast('Recovery snapshot is damaged')}}
+function recoverLocal(){restoreBrowserBackup()}
 function receiptField(src){return '<div class="field full"><label>Receipt image (JPG, PNG or WebP; max 8 MB)</label><input id="receiptFile" type="file" accept="image/jpeg,image/png,image/webp"><div id="receiptPreview">'+(src?'<img alt="Receipt" src="'+src+'" style="max-width:100%;max-height:110px">':'')+'</div></div>'}
 function compressReceipt(file,done){if(!file)return done('');if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024)return toast('Choose an image under 8 MB');const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.68))};im.src=rd.result};rd.readAsDataURL(file)}
 const baseAdd=addExpense;
@@ -221,6 +232,8 @@ const baseExpenses=expenses;
 expenses=function(g){baseExpenses(g);const results=$('#expenseResults');if(!results)return;const card=$('#pageContent .card'),filters=document.createElement('div');filters.className='form-grid';filters.style.marginBottom='12px';filters.innerHTML='<div class="field"><label>Category</label><select id="fxCat"><option value="">All categories</option>'+['Food & drinks','Groceries','Transport','Stay','Shopping','Entertainment','Bills','Other'].map(x=>'<option>'+x+'</option>').join('')+'</select></div><div class="field"><label>Paid by</label><select id="fxPayer"><option value="">Everyone</option>'+g.members.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('')+'</select></div><div class="field"><label>From</label><input type="date" id="fxFrom"></div><div class="field"><label>To</label><input type="date" id="fxTo"></div>';card.insertBefore(filters,results);
  const search=$('#expenseSearch'),apply=()=>{const q=search.value.toLowerCase(),cat=$('#fxCat').value,payer=$('#fxPayer').value,from=$('#fxFrom').value,to=$('#fxTo').value;const list=g.expenses.filter(e=>(e.title+' '+personName(g,e.payerId)+' '+e.date).toLowerCase().includes(q)&&(!cat||(e.category||'Other')===cat)&&(!payer||e.payerId===payer)&&(!from||e.date>=from)&&(!to||e.date<=to)).sort((a,b)=>b.date.localeCompare(a.date));results.innerHTML=list.map(e=>'<div class="row"><div><strong>'+esc(e.title)+'</strong><small>'+esc(personName(g,e.payerId))+' · '+esc(e.category||'Other')+' · '+esc(e.date)+(e.receipt?' · Receipt attached':'')+'</small></div><div style="display:flex;gap:5px;align-items:center"><strong>'+money(e.amount)+'</strong>'+(e.receipt?'<button class="ghost" data-receipt="'+e.id+'">Receipt</button>':'')+'<button class="ghost" data-edit-expense="'+e.id+'">Edit</button><button class="ghost" data-delete-expense="'+e.id+'">✕</button></div></div>').join('')||'<div class="empty">No matching expenses.</div>';document.querySelectorAll('[data-edit-expense]').forEach(b=>b.onclick=()=>editExpense(g,b.dataset.editExpense));document.querySelectorAll('[data-delete-expense]').forEach(b=>b.onclick=()=>{if(confirm('Delete expense?')){g.expenses=g.expenses.filter(x=>x.id!==b.dataset.deleteExpense);save()}});document.querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>{const e=g.expenses.find(x=>x.id===b.dataset.receipt);modal('Receipt','<img alt="Receipt" src="'+e.receipt+'" style="width:100%;max-height:65vh;object-fit:contain">')})};
  [search,$('#fxCat'),$('#fxPayer'),$('#fxFrom'),$('#fxTo')].forEach(x=>x.addEventListener('input',apply));apply()};
+const inviteBtn=document.createElement('button');inviteBtn.className='secondary';inviteBtn.textContent='Invite';inviteBtn.id='inviteGroupBtn';$('.top-actions').insertBefore(inviteBtn,$('#exportBtn'));inviteBtn.onclick=createGroupInvite;
+const joinBtn=document.createElement('button');joinBtn.className='ghost';joinBtn.textContent='Join';joinBtn.id='joinGroupBtn';$('.top-actions').insertBefore(joinBtn,$('#exportBtn'));joinBtn.onclick=()=>joinGroupUI();
 const tools=document.createElement('button');tools.className='ghost';tools.textContent='Tools';tools.id='toolsBtn';$('.top-actions').insertBefore(tools,$('#exportBtn'));tools.onclick=featureHub;
 runRecurring();
 
@@ -235,5 +248,54 @@ editExpense=function(g,id){
 
 const shortcutAction=new URLSearchParams(location.search).get('action');
 if(shortcutAction==='add-expense')setTimeout(addExpense,0);else if(shortcutAction==='settlements')page='settlements';
+
+/* Shared-fund ledger: contributions in, group purchases out, live balance. */
+const renderPeopleBeforeFundLedger=people;
+people=function(g){
+  renderPeopleBeforeFundLedger(g);
+  g.fundSpends=g.fundSpends||[];
+  const contributed=(g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0);
+  const spent=g.fundSpends.reduce((s,x)=>s+Number(x.amount||0),0);
+  const available=contributed-spent;
+  const panel=document.createElement('section');
+  panel.className='card';
+  panel.style.marginTop='14px';
+  panel.innerHTML='<div class="section-title"><div><h3>Shared-fund ledger</h3><small class="muted">Track purchases made using the group fund.</small></div><button id="fundSpendAdd">＋ Add spending</button></div>'+
+    '<div class="content-grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">'+
+      '<div><small class="muted">Total contributed</small><div class="stat-value">'+money(contributed)+'</div></div>'+
+      '<div><small class="muted">Fund spending</small><div class="stat-value">'+money(spent)+'</div></div>'+
+      '<div><small class="muted">Available balance</small><div class="stat-value" style="color:'+(available<0?'var(--danger)':'var(--accent)')+'">'+money(available)+'</div></div>'+
+    '</div>'+
+    '<div class="notice">Fund spending is tracked separately from personal expense splitting and settlement balances.</div>'+
+    (g.fundSpends.length?g.fundSpends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="row"><div><strong>'+esc(x.title)+'</strong><small>'+esc(x.date)+(x.category?' · '+esc(x.category):'')+'</small></div><div style="display:flex;align-items:center;gap:8px"><strong>'+money(x.amount)+'</strong><button class="ghost" data-fund-spend-delete="'+x.id+'">Delete</button></div></div>').join(''):'<div class="empty">No purchases have been made from the shared fund.</div>');
+  $('#pageContent').appendChild(panel);
+  $('#fundSpendAdd').onclick=()=>{
+    modal('Record shared-fund spending','<form id="fundSpendForm" class="form-grid">'+
+      formField('What was purchased?','title')+
+      '<div class="field"><label>Category</label><select name="category">'+['Food & drinks','Groceries','Transport','Stay','Supplies','Entertainment','Other'].map(x=>'<option>'+x+'</option>').join('')+'</select></div>'+
+      formField('Amount (₹)','amount','number','','min="0.01" step="0.01"')+
+      formField('Date','date','date',today())+
+      '<div class="field full"><p class="notice">Available fund balance: '+money(available)+'</p><button>Save fund spending</button></div></form>');
+    $('#fundSpendForm').onsubmit=e=>{
+      e.preventDefault();
+      const d=new FormData(e.target),amount=Number(d.get('amount'));
+      if(!(amount>0))return toast('Enter a valid amount');
+      const current=(g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0)-(g.fundSpends||[]).reduce((s,x)=>s+Number(x.amount||0),0);
+      if(amount>current+0.001)return toast('Spending cannot exceed the available fund balance');
+      g.fundSpends=g.fundSpends||[];
+      g.fundSpends.push({id:uid(),title:d.get('title').trim()||'Fund purchase',category:d.get('category'),amount,date:d.get('date')||today()});
+      closeModal();save();toast('Fund spending recorded');
+    };
+  };
+  panel.querySelectorAll('[data-fund-spend-delete]').forEach(b=>b.onclick=()=>{
+    if(!confirm('Delete this fund-spending record? The amount will be returned to the available balance.'))return;
+    g.fundSpends=g.fundSpends.filter(x=>x.id!==b.dataset.fundSpendDelete);
+    save();toast('Fund spending removed');
+  });
+};
+
 render();
+const inviteFromUrl=new URLSearchParams(location.search).get('join');if(inviteFromUrl)setTimeout(()=>joinGroupUI(inviteFromUrl),250);
+setInterval(refreshSharedGroup,12000);
+window.addEventListener('online',()=>{syncSharedGroup(group());refreshSharedGroup()});
 })();
