@@ -1,25 +1,45 @@
 # Tabsy
 
-A group expense-splitting application designed for shared trips, events, and households.
+Tabsy is a group expense-splitting application for shared trips, events, and households.
 
-## Trial release
+## Trial direction
 
-The first trial release prioritizes a simple installable Progressive Web App (PWA), with no authentication. Authentication and cloud account features are intentionally deferred.
+The first trial release is an offline-first, installable Progressive Web App (PWA). Authentication and cloud account features are intentionally deferred for this trial.
 
-## Current project direction
+Planned trial capabilities include:
 
-- Group creation and management
+- Group and member management
 - Shared expense and contribution tracking
 - Group balances and settlement calculations
 - Debt simplification
-- Spending analytics
-- Local/offline-first trial experience
-- Responsive UI with restrained glassmorphism
+- Spending analytics and transaction history
+- Local backup and restore
+- Responsive, restrained glassmorphism UI
+- PWA installation and offline support
 
-## Source
+## Project layout
 
-The project includes the web PWA and an Android wrapper. Preserve existing functionality and local user data when making changes.
+- `site/` — static PWA source and deployment output (to be uploaded).
+- `app/` — Android wrapper source (to be uploaded).
+- `wrangler.toml` — Cloudflare Pages output configuration.
+- `DEPLOYMENT.md` — deployment instructions.
+- `.github/workflows/validate.yml` — repository validation workflow.
 
-## Development note
+## Deploying the PWA
 
-The glassmorphism trial styling is being prepared against the supplied Tabsy source archive. Do not treat this README-only initialization as the complete application upload.
+For Cloudflare Pages Git integration, use:
+
+- Production branch: `main`
+- Framework preset: `None`
+- Build command: empty (or `echo "No build required"` if mandatory)
+- Build output directory: `site`
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
+
+## Repository status
+
+This repository currently contains the initial documentation and deployment scaffolding. The full PWA and Android application source from the trial archive has not yet been committed. Do not deploy until the `site/` application files are present.
+
+## Privacy
+
+Do not commit private keys, signing keystores, service-account credentials, real user data, or local `.env` files.
