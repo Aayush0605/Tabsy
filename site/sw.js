@@ -23,7 +23,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
   const url = new URL(request.url);
-  const isAppShell = request.mode === 'navigate' || /\\/(app\\.js|index\\.html|manifest\\.json)$/.test(url.pathname);
+  const isAppShell = request.mode === 'navigate' || /\/(app\.js|index\.html|manifest\.json)$/.test(url.pathname);
 
   if (isAppShell) {
     event.respondWith(
