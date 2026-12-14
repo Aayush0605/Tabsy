@@ -102,6 +102,11 @@ async function handleGroups(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/health") {
+      if (!env.TABSY_DB) return json({ ok: false, worker: "tabsy", databaseConfigured: false }, 503);
+      const result = await env.TABSY_DB.prepare("SELECT COUNT(*) AS groups FROM shared_groups").first();
+      return json({ ok: true, worker: "tabsy", databaseConfigured: true, databaseReady: true, groups: result?.groups ?? 0 });
+    }
     if (url.pathname === "/api/groups" || url.pathname.startsWith("/api/groups/")) {
       try {
         return await handleGroups(request, env, url);
