@@ -1,0 +1,12 @@
+{
+  "name": "tabsy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tabsy offline-first group expense sharing PWA",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
