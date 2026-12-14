@@ -32,11 +32,11 @@ jobs:
           node --check site/app.js
           node --check site/sw.js
           node --check dist/sw.js
+          node --check worker/index.js
           node --check functions/api/groups/index.js
           node --check 'functions/api/groups/[code].js'
           python3 - <<'PY'
           import pathlib
-          import re
           sql = pathlib.Path('migrations/0001_shared_groups.sql').read_text()
           assert 'CREATE TABLE IF NOT EXISTS shared_groups' in sql
           assert 'invite_code TEXT PRIMARY KEY' in sql
