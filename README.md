@@ -13,8 +13,10 @@ Tabsy is a local-first group expense splitter delivered as an installable Progre
 - Shared-fund contributions.
 - Monthly insights and spending breakdowns.
 - Search and filter transaction history.
-- JSON backup/restore and CSV export.
-- Browser-local persistence and offline PWA caching.
+- Automatic versioned browser backups (latest 12 snapshots) using IndexedDB, with localStorage recovery fallback.
+- Full JSON backup/restore and CSV export.
+- Unique-code group invitations with shared group records and periodic online sync (requires Cloudflare D1 setup).
+- Browser-local persistence and offline PWA caching; shared-group changes sync when online.
 
 ## Cloudflare Pages deployment
 
@@ -50,11 +52,22 @@ python -m http.server 8000 --directory dist
 
 Open http://localhost:8000.
 
+## Group sharing setup (Cloudflare D1)
+
+Group invitations use a private 10-character code. Anyone with the code can read and edit that group's shared records. Do not post invite codes publicly. Email authentication is still deferred.
+
+1. Create a Cloudflare D1 database, for example `tabsy-groups`.
+2. Apply the schema from `migrations/0001_shared_groups.sql` to that database (for example with `npx wrangler d1 execute tabsy-groups --remote --file=migrations/0001_shared_groups.sql`).
+3. In the Cloudflare Pages project, open **Settings → Functions → D1 database bindings** and add a binding named `TABSY_DB` pointing to the database. Configure both Production and Preview if both environments are used.
+4. Trigger a new Pages deployment. The `/api/groups` endpoints are then available to create, fetch and update invited groups.
+
+The app keeps a local copy and continues to work offline. Group changes are sent to D1 when online and other joined browsers check for updates periodically. This first sharing release uses last-write-wins updates; avoid editing the same group simultaneously on multiple devices. A unique invite code is a bearer credential: anyone who obtains it can edit the group.
+
 ## Data and limitations
 
-- Data is stored in the current browser/device. Clearing browser storage can remove it; export a JSON backup regularly.
-- There is no cloud sync or multi-device collaboration in this trial release.
-- The app does not process payments. Shared-fund contributions are tracked separately from expense settlement balances.
+- Every successful save creates an automatic IndexedDB snapshot in that browser (up to 12 recent versions). A localStorage recovery copy is also maintained.
+- Browser backups are still on that device. Clearing all site data can remove them; download the full JSON backup regularly for an independent copy.
+- The app does not process payments. Shared-fund contributions and fund purchases are tracked separately from personal expense settlement balances.
 - Authentication is intentionally deferred.
 - A service worker caches the app shell for offline use and checks for new releases when the app is open and online. Background/offline clients cannot receive an immediate update.
 
