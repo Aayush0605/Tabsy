@@ -14,5 +14,19 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add expense",
+      "short_name": "Add expense",
+      "description": "Quickly record a shared expense",
+      "url": "./?action=add-expense"
+    },
+    {
+      "name": "Settlements",
+      "short_name": "Settlements",
+      "description": "View who owes whom",
+      "url": "./?action=settlements"
+    }
   ]
 }
