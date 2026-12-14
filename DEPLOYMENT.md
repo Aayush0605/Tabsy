@@ -2,33 +2,32 @@
 
 The trial web client is an offline-capable PWA. The production build copies the contents of `site/` into `dist/`.
 
-## Cloudflare Pages (Git integration)
+## Cloudflare Workers Builds
 
-Use these exact build settings for the connected repository:
+The existing Cloudflare service is a Worker named `tabsy`, so deploy it as a Worker with static assets (not as a Pages project).
+
+Use these build settings for the connected repository:
 
 1. Repository: `Aayush0605/Tabsy`.
 2. Production branch: `main`.
 3. Root directory: `/` (repository root).
-4. Framework preset: `None`.
-5. Build command: `npm run build`.
-6. Build output directory: `dist`.
+4. Build command: `npm run build`.
+5. Deploy command: `npx wrangler deploy`.
 
-Save and deploy. New pushes to `main` should trigger a new Pages deployment when Git integration is connected to this repository.
+The root `wrangler.toml` configures `dist/` as the Worker static assets directory. Do not use `wrangler pages deploy` for this Worker service.
 
-## Cloudflare Pages CLI
+## Local deployment
 
 After installing Wrangler and authenticating with Cloudflare:
 
 ```bash
 npm run build
-npx wrangler pages deploy dist --project-name=tabsy
+npx wrangler deploy
 ```
-
-The root `wrangler.toml` also points Wrangler to `dist/`. It does not independently deploy the project.
 
 ## Before inviting testers
 
-- Confirm the Pages deployment is successful and opens over HTTPS.
+- Confirm the Worker deployment is successful and opens over HTTPS.
 - Install the PWA on Android and desktop.
 - Test airplane-mode launch after the first online visit.
 - Export a JSON backup and verify restore.
