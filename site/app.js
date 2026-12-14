@@ -235,5 +235,51 @@ editExpense=function(g,id){
 
 const shortcutAction=new URLSearchParams(location.search).get('action');
 if(shortcutAction==='add-expense')setTimeout(addExpense,0);else if(shortcutAction==='settlements')page='settlements';
+
+/* Shared-fund ledger: contributions in, group purchases out, live balance. */
+const renderPeopleBeforeFundLedger=people;
+people=function(g){
+  renderPeopleBeforeFundLedger(g);
+  g.fundSpends=g.fundSpends||[];
+  const contributed=(g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0);
+  const spent=g.fundSpends.reduce((s,x)=>s+Number(x.amount||0),0);
+  const available=contributed-spent;
+  const panel=document.createElement('section');
+  panel.className='card';
+  panel.style.marginTop='14px';
+  panel.innerHTML='<div class="section-title"><div><h3>Shared-fund ledger</h3><small class="muted">Track purchases made using the group fund.</small></div><button id="fundSpendAdd">＋ Add spending</button></div>'+
+    '<div class="content-grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">'+
+      '<div><small class="muted">Total contributed</small><div class="stat-value">'+money(contributed)+'</div></div>'+
+      '<div><small class="muted">Fund spending</small><div class="stat-value">'+money(spent)+'</div></div>'+
+      '<div><small class="muted">Available balance</small><div class="stat-value" style="color:'+(available<0?'var(--danger)':'var(--accent)')+'">'+money(available)+'</div></div>'+
+    '</div>'+
+    '<div class="notice">Fund spending is tracked separately from personal expense splitting and settlement balances.</div>'+
+    (g.fundSpends.length?g.fundSpends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="row"><div><strong>'+esc(x.title)+'</strong><small>'+esc(x.date)+(x.category?' · '+esc(x.category):'')+'</small></div><div style="display:flex;align-items:center;gap:8px"><strong>'+money(x.amount)+'</strong><button class="ghost" data-fund-spend-delete="'+x.id+'">Delete</button></div></div>').join(''):'<div class="empty">No purchases have been made from the shared fund.</div>');
+  $('#pageContent').appendChild(panel);
+  $('#fundSpendAdd').onclick=()=>{
+    modal('Record shared-fund spending','<form id="fundSpendForm" class="form-grid">'+
+      formField('What was purchased?','title')+
+      '<div class="field"><label>Category</label><select name="category">'+['Food & drinks','Groceries','Transport','Stay','Supplies','Entertainment','Other'].map(x=>'<option>'+x+'</option>').join('')+'</select></div>'+
+      formField('Amount (₹)','amount','number','','min="0.01" step="0.01"')+
+      formField('Date','date','date',today())+
+      '<div class="field full"><p class="notice">Available fund balance: '+money(available)+'</p><button>Save fund spending</button></div></form>');
+    $('#fundSpendForm').onsubmit=e=>{
+      e.preventDefault();
+      const d=new FormData(e.target),amount=Number(d.get('amount'));
+      if(!(amount>0))return toast('Enter a valid amount');
+      const current=(g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0)-(g.fundSpends||[]).reduce((s,x)=>s+Number(x.amount||0),0);
+      if(amount>current+0.001)return toast('Spending cannot exceed the available fund balance');
+      g.fundSpends=g.fundSpends||[];
+      g.fundSpends.push({id:uid(),title:d.get('title').trim()||'Fund purchase',category:d.get('category'),amount,date:d.get('date')||today()});
+      closeModal();save();toast('Fund spending recorded');
+    };
+  };
+  panel.querySelectorAll('[data-fund-spend-delete]').forEach(b=>b.onclick=()=>{
+    if(!confirm('Delete this fund-spending record? The amount will be returned to the available balance.'))return;
+    g.fundSpends=g.fundSpends.filter(x=>x.id!==b.dataset.fundSpendDelete);
+    save();toast('Fund spending removed');
+  });
+};
+
 render();
 })();
