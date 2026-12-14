@@ -1,45 +1,52 @@
 # Tabsy
 
-Tabsy is a group expense-splitting application for shared trips, events, and households.
+Tabsy is a local-first group expense tracker for shared trips, events, homes and everyday group spending.
 
-## Trial direction
+## Trial release
 
-The first trial release is an offline-first, installable Progressive Web App (PWA). Authentication and cloud account features are intentionally deferred for this trial.
+The first trial is an installable, offline-capable Progressive Web App. Authentication is intentionally excluded: no email OTP, Google Sign-In, or account setup is required. Data is stored in the browser on the device.
 
-Planned trial capabilities include:
+### Included in this PWA trial
 
-- Group and member management
-- Shared expense and contribution tracking
-- Group balances and settlement calculations
-- Debt simplification
-- Spending analytics and transaction history
-- Local backup and restore
-- Responsive, restrained glassmorphism UI
-- PWA installation and offline support
+- Create and switch between multiple groups.
+- Add and remove group members.
+- Record expenses, choose the payer, date and people sharing each expense.
+- Calculate member balances from recorded expenses.
+- Generate simplified suggested settlement transfers.
+- Record member contributions to a shared fund.
+- View recent transactions, monthly spending and payer totals.
+- Export expense CSV and full JSON backup; restore a JSON backup.
+- Light/dark appearance, responsive mobile navigation and offline shell caching.
 
-## Project layout
+### Important trial limitations
 
-- `site/` — static PWA source and deployment output (to be uploaded).
-- `app/` — Android wrapper source (to be uploaded).
-- `wrangler.toml` — Cloudflare Pages output configuration.
-- `DEPLOYMENT.md` — deployment instructions.
-- `.github/workflows/validate.yml` — repository validation workflow.
+- Data is local to the browser/device. Clearing browser storage can erase it; export backups regularly.
+- There is no cloud sync or multi-device collaboration in this trial.
+- Suggested settlements are calculations only; recording actual settlement payments is not yet supported.
+- Shared-fund contributions are tracked separately and are not automatically applied to expense balances.
+- This is a trial PWA, not yet a signed Android release.
 
-## Deploying the PWA
+## Run locally
 
-For Cloudflare Pages Git integration, use:
+Serve the site directory with any static HTTP server. For example:
 
-- Production branch: `main`
-- Framework preset: `None`
-- Build command: empty (or `echo "No build required"` if mandatory)
-- Build output directory: `site`
+```bash
+python -m http.server 8080 --directory site
+```
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
+Then open http://localhost:8080. Service workers require localhost or HTTPS.
 
-## Repository status
+## Cloudflare Pages
 
-This repository currently contains the initial documentation and deployment scaffolding. The full PWA and Android application source from the trial archive has not yet been committed. Do not deploy until the `site/` application files are present.
+Connect this repository to Cloudflare Pages:
+
+- Production branch: main
+- Framework preset: None
+- Build command: empty (or echo "No build required" if required)
+- Build output directory: site
+
+See DEPLOYMENT.md.
 
 ## Privacy
 
-Do not commit private keys, signing keystores, service-account credentials, real user data, or local `.env` files.
+No authentication or remote database is used by this PWA. Group information and expenses remain in browser local storage unless the user exports and shares a backup. Do not commit real user data, signing keys, private keys, service-account credentials, or local environment files.
