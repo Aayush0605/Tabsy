@@ -14,27 +14,25 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Check PWA source is present
-        shell: bash
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check required PWA files
         run: |
           set -euo pipefail
-          for file in site/index.html site/app.js site/manifest.json site/sw.js; do
-            if [ ! -f "$file" ]; then
-              echo "::warning file=$file::Application source is not committed yet."
-              missing=1
-            fi
-          done
-          if [ "${missing:-0}" = "1" ]; then
-            echo "Deployment validation is pending until the PWA source is uploaded."
-            exit 0
-          fi
-
-      - name: Validate JavaScript and manifest when present
-        if: hashFiles('site/app.js') != ''
+          test -s site/index.html
+          test -s site/app.js
+          test -s site/manifest.json
+          test -s site/sw.js
+          test -s site/icon.svg
+      - name: Syntax and manifest validation
         run: |
           node --check site/app.js
           node --check site/sw.js
           python3 -m json.tool site/manifest.json > /dev/null
+      - name: Check PWA entry points
+        run: |
+          grep -q 'manifest.json' site/index.html
+          grep -q 'app.js' site/index.html
+          grep -q 'serviceWorker.register' site/app.js
