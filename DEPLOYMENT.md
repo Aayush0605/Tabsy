@@ -1,27 +1,30 @@
 # Tabsy deployment
 
-The trial web client is a static, offline-capable PWA in site/. It requires no build step and no authentication secrets.
+The trial web client is an offline-capable PWA. The production build copies the contents of `site/` into `dist/`.
 
 ## Cloudflare Pages (Git integration)
 
-1. Create a Cloudflare Pages project and connect Aayush0605/Tabsy.
-2. Production branch: main.
-3. Framework preset: None.
-4. Build command: leave empty (or use echo "No build required" if the dashboard requires a command).
-5. Build output directory: site.
-6. Save and deploy.
+Use these exact build settings for the connected repository:
 
-Subsequent pushes to main should trigger a new Pages deployment automatically after Git integration is configured.
+1. Repository: `Aayush0605/Tabsy`.
+2. Production branch: `main`.
+3. Root directory: `/` (repository root).
+4. Framework preset: `None`.
+5. Build command: `npm run build`.
+6. Build output directory: `dist`.
+
+Save and deploy. New pushes to `main` should trigger a new Pages deployment when Git integration is connected to this repository.
 
 ## Cloudflare Pages CLI
 
 After installing Wrangler and authenticating with Cloudflare:
 
 ```bash
-npx wrangler pages deploy site --project-name=tabsy
+npm run build
+npx wrangler pages deploy dist --project-name=tabsy
 ```
 
-The root wrangler.toml records the Pages output directory; it does not independently deploy the project.
+The root `wrangler.toml` also points Wrangler to `dist/`. It does not independently deploy the project.
 
 ## Before inviting testers
 
@@ -29,4 +32,4 @@ The root wrangler.toml records the Pages output directory; it does not independe
 - Install the PWA on Android and desktop.
 - Test airplane-mode launch after the first online visit.
 - Export a JSON backup and verify restore.
-- Remember that trial data is stored locally per browser/device; there is no cloud sync or account recovery.
+- Trial data is stored locally per browser/device; there is no cloud sync or account recovery.
