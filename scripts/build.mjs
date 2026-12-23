@@ -24,4 +24,4 @@ await writeFile(workerPath, worker);
 
 console.log(`Tabsy PWA build complete: ${buildId}`);
 console.log("Validated PWA entry point, service worker, manifest and icons.");
-console.log("Cloudflare Pages build output is dist/ (a copy of site/).");
+console.log("Cloudflare Worker static-assets output is dist/ (a copy of site/).");
