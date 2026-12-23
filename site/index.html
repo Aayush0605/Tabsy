@@ -43,7 +43,132 @@ body:not(.dark) .stats .card{background:rgba(255,255,255,.92)}
 @media(max-width:520px){.wrap{padding-left:12px;padding-right:12px}.brand{font-size:23px}.top-actions{gap:5px}.top-actions button{font-size:11px;padding:8px 9px}.heading{align-items:flex-start}.heading h1{font-size:23px}#addExpenseBtn{white-space:nowrap;padding:10px 11px;font-size:11px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stats .card{padding:12px 8px;min-height:88px}.stat-label{font-size:9px;letter-spacing:.35px}.stat-value{font-size:16px;overflow-wrap:anywhere}.form-grid{grid-template-columns:1fr}.field.full{grid-column:1}.row{align-items:flex-start}.row>div:last-child{flex-wrap:wrap;justify-content:flex-end}.amount{white-space:normal}.modal-box{padding:17px}.tabs-mobile button{font-size:9px}}
 @media(max-width:360px){.top{align-items:flex-start}.top-actions{max-width:62%}.brand{font-size:21px}.logo{width:38px;height:38px}.stats .card{padding:10px 6px}.stat-value{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-</style></head><body class="dark"><div class="wrap"><header class="top"><div class="brand"><div class="logo">T</div>tabsy</div><div class="top-actions"><button class="ghost" id="themeBtn" aria-label="Toggle theme">☾</button><button class="secondary" id="exportBtn">Backup</button></div></header><div class="layout"><aside class="panel sidebar"><nav class="nav" id="sideNav"><button data-page="overview" class="active">◫ &nbsp; Overview</button><button data-page="expenses">↗ &nbsp; Expenses</button><button data-page="people">♙ &nbsp; People & funds</button><button data-page="settlements">⇄ &nbsp; Settlements</button><button data-page="insights">▥ &nbsp; Insights</button></nav><div class="group-list"><h4>Your groups</h4><div id="groupList"></div><button class="ghost" id="newGroupBtn" style="width:100%;margin-top:8px">＋ New group</button></div></aside><main><div class="heading"><div><h1 id="pageTitle">Overview</h1><p class="sub" id="pageSub">A clear picture of your shared spending.</p></div><button id="addExpenseBtn">＋ Add expense</button></div><section class="stats" id="stats"></section><section id="pageContent"></section></main></div><nav class="tabs-mobile" id="mobileNav"><button data-page="overview" class="active">Overview</button><button data-page="expenses">Expenses</button><button data-page="people">People</button><button data-page="settlements">Settle</button><button data-page="insights">Insights</button></nav><div class="footer">Your data stays on this device unless you export a backup. No account required.</div></div><div id="modalRoot"></div><div id="toastRoot"></div><script src="./app.js" defer></script><script>
+</style>
+<style id="tabsy-crafted-glass-refresh">
+:root{
+ color-scheme:dark;
+ --bg:#111512;--surface:rgba(29,38,32,.78);--card:rgba(35,46,39,.76);--elevated:rgba(54,67,57,.72);--inset:rgba(14,20,16,.68);
+ --line:rgba(220,231,213,.12);--line-bright:rgba(220,231,213,.22);--ink:#f2f0e7;--muted:#b0b8a9;--subtle:#849083;
+ --green:#b8d0a6;--green-soft:rgba(160,190,139,.15);--green-text:#c7dfb3;--blue:#9fb9a8;--blue-soft:rgba(159,185,168,.13);--blue-text:#c1d6c8;
+ --coral:#e79a79;--coral-soft:rgba(231,154,121,.13);--orange:#d98c65;--amber-soft:rgba(217,140,101,.14);
+ --shadow:0 22px 60px rgba(0,0,0,.24);--radius:25px;
+}
+html,body{background:#111512}
+body{
+ background:
+ radial-gradient(900px 560px at 95% -12%,rgba(150,177,137,.13),transparent 65%),
+ radial-gradient(780px 580px at -12% 38%,rgba(193,126,94,.10),transparent 65%),
+ linear-gradient(145deg,#111512 0%,#171e18 52%,#111512 100%);
+ background-attachment:fixed;
+ font-family:"DM Sans",system-ui,sans-serif;letter-spacing:-.012em;
+}
+body:not(.dark){
+ color-scheme:light;--bg:#e9e8df;--surface:rgba(250,249,242,.76);--card:rgba(255,255,250,.78);--elevated:rgba(231,235,222,.84);--inset:rgba(239,240,230,.84);
+ --line:rgba(57,72,56,.12);--line-bright:rgba(57,72,56,.22);--ink:#202a21;--muted:#687568;--subtle:#8b9688;
+ --green:#5c795b;--green-soft:rgba(92,121,91,.13);--green-text:#426344;--blue:#688778;--blue-soft:rgba(104,135,120,.13);--blue-text:#486b59;
+ --coral:#b86f51;--coral-soft:rgba(184,111,81,.12);--orange:#b96e4c;--amber-soft:rgba(185,110,76,.12);
+ --shadow:0 20px 52px rgba(49,62,45,.10);
+ background:radial-gradient(900px 560px at 95% -12%,rgba(143,171,128,.15),transparent 65%),radial-gradient(780px 580px at -12% 38%,rgba(193,126,94,.10),transparent 65%),#e9e8df;
+}
+.wrap{max-width:1280px;padding:28px 30px 88px}
+.top{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:26px}
+.brand{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;letter-spacing:-1.5px;font-size:27px;text-transform:none}
+.logo{
+ border-radius:16px 16px 16px 6px;width:46px;height:46px;
+ background:linear-gradient(145deg,#c4d4b2 0%,#819c7b 100%);color:#172319;
+ box-shadow:inset 1px 1px 0 rgba(255,255,255,.5),0 9px 24px rgba(126,153,113,.22);
+ border:1px solid rgba(245,247,235,.35);font-size:20px;
+}
+.panel,.card{
+ background:linear-gradient(145deg,rgba(43,55,46,.76),rgba(25,34,28,.72));
+ border:1px solid var(--line);border-radius:25px;
+ box-shadow:var(--shadow);backdrop-filter:blur(24px) saturate(125%);-webkit-backdrop-filter:blur(24px) saturate(125%);
+}
+body:not(.dark) .panel,body:not(.dark) .card{background:linear-gradient(145deg,rgba(255,255,250,.82),rgba(244,245,235,.72))}
+.sidebar{padding:14px;border-radius:25px}
+.nav{gap:8px}
+.nav button{border-radius:15px;min-height:49px;padding:11px 14px;font-weight:650;letter-spacing:-.01em}
+.nav button.active{
+ background:linear-gradient(110deg,rgba(165,193,145,.20),rgba(165,193,145,.07));
+ color:var(--green-text);border:1px solid rgba(180,205,157,.18);
+ box-shadow:inset 3px 0 0 #a9c394;
+}
+.group-list{border-color:var(--line)}
+.group-item{border-radius:13px}
+.group-item.selected{background:var(--green-soft);border-color:var(--line-bright)}
+.heading{margin-bottom:22px}
+.heading h1{font-size:31px;letter-spacing:-1.35px;font-weight:800}
+.sub{font-size:13px;letter-spacing:0}
+.stats{gap:15px;margin-bottom:18px}
+.stats .card{
+ min-height:122px;padding:21px;position:relative;
+ background:linear-gradient(145deg,rgba(55,69,57,.78),rgba(31,42,34,.72));
+}
+body:not(.dark) .stats .card{background:linear-gradient(145deg,rgba(255,255,251,.92),rgba(241,243,232,.80))}
+.stats .card:after{width:125px;height:125px;right:-35px;top:-52px;background:rgba(177,205,154,.10);filter:blur(2px)}
+.stats .card:nth-child(2):after{background:rgba(193,126,94,.11)}
+.stats .card:nth-child(3):after{background:rgba(145,169,153,.13)}
+.stat-label{font-size:10px;letter-spacing:1.15px}
+.stat-value{font-size:28px;letter-spacing:-1.1px}
+.content-grid{gap:16px}
+.card{padding:21px}
+.section-title h3,.card h3{font-size:16px;letter-spacing:-.5px}
+.row{border-color:var(--line);padding:14px 0}
+.row strong{font-size:13px}
+.amount{font-size:13px}
+button{
+ border-radius:14px;background:linear-gradient(135deg,#c2d5ad,#9eb88f);color:#1b2a1d;
+ border:1px solid rgba(245,250,235,.22);box-shadow:0 7px 18px rgba(128,158,111,.15);
+ font-weight:750;transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+}
+button:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(128,158,111,.2)}
+button.secondary{background:rgba(143,170,151,.15);color:var(--blue-text);border:1px solid rgba(159,185,168,.2);box-shadow:none}
+button.ghost{background:rgba(255,255,255,.035);color:var(--muted);border:1px solid var(--line);box-shadow:none}
+button.danger{background:var(--coral-soft);color:var(--coral);border-color:rgba(231,154,121,.2);box-shadow:none}
+.top-actions button{border-radius:13px}
+.field input,.field select{
+ background:var(--inset);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:12px 14px;
+}
+.field input:focus,.field select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(170,198,148,.12)}
+.empty{border:1px dashed var(--line-bright);border-radius:19px;background:rgba(255,255,255,.018)}
+.pill{background:var(--blue-soft);border-color:var(--line);color:var(--blue-text)}
+.modal{background:rgba(8,13,9,.66);backdrop-filter:blur(13px)}
+.modal-box{border-radius:27px;border:1px solid var(--line-bright);background:rgba(30,40,32,.96);backdrop-filter:blur(28px)}
+body:not(.dark) .modal-box{background:rgba(249,249,241,.97)}
+.toast{border-radius:16px;background:var(--elevated);border-color:var(--line-bright)}
+.footer{letter-spacing:.02em}
+.tabs-mobile{
+ background:rgba(23,31,25,.88)!important;border-top:1px solid var(--line);
+ backdrop-filter:blur(26px) saturate(145%)!important;-webkit-backdrop-filter:blur(26px) saturate(145%)!important;
+ padding-top:9px!important;
+}
+body:not(.dark) .tabs-mobile{background:rgba(248,248,240,.9)!important}
+.tabs-mobile button{border-radius:15px;min-height:47px;transition:all .18s ease}
+.tabs-mobile button.active{background:var(--green-soft);border-color:var(--line);color:var(--green-text);transform:translateY(-2px)}
+#addExpenseBtn{padding-inline:17px}
+@media(min-width:1100px){.wrap{padding-top:32px}.layout{grid-template-columns:254px minmax(0,1fr);gap:27px}.sidebar{top:22px}.stats .card{min-height:126px}}
+@media(max-width:820px){
+ .wrap{padding:15px 14px calc(102px + env(safe-area-inset-bottom))}
+ .top{margin-bottom:19px;padding-bottom:15px}
+ .brand{font-size:24px}.logo{width:42px;height:42px}
+ .heading h1{font-size:26px}
+ .stats{gap:8px}.stats .card{min-height:94px;padding:13px 10px}
+ .stat-value{font-size:18px}
+ .card{padding:17px;border-radius:21px}
+ .content-grid{gap:12px}
+}
+@media(max-width:520px){
+ .wrap{padding-left:12px;padding-right:12px}
+ .heading h1{font-size:24px}
+ .stats{gap:6px}.stats .card{padding:12px 8px;min-height:88px}
+ .stat-label{font-size:8px;letter-spacing:.55px}
+ .stat-value{font-size:15px}
+ .top-actions button{padding:8px 10px}
+ .tabs-mobile button{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head><body class="dark"><div class="wrap"><header class="top"><div class="brand"><div class="logo">T</div>tabsy</div><div class="top-actions"><button class="ghost" id="themeBtn" aria-label="Toggle theme">☾</button><button class="secondary" id="exportBtn">Backup</button></div></header><div class="layout"><aside class="panel sidebar"><nav class="nav" id="sideNav"><button data-page="overview" class="active">◫ &nbsp; Overview</button><button data-page="expenses">↗ &nbsp; Expenses</button><button data-page="people">♙ &nbsp; People & funds</button><button data-page="settlements">⇄ &nbsp; Settlements</button><button data-page="insights">▥ &nbsp; Insights</button></nav><div class="group-list"><h4>Your groups</h4><div id="groupList"></div><button class="ghost" id="newGroupBtn" style="width:100%;margin-top:8px">＋ New group</button></div></aside><main><div class="heading"><div><h1 id="pageTitle">Overview</h1><p class="sub" id="pageSub">A clear picture of your shared spending.</p></div><button id="addExpenseBtn">＋ Add expense</button></div><section class="stats" id="stats"></section><section id="pageContent"></section></main></div><nav class="tabs-mobile" id="mobileNav"><button data-page="overview" class="active">Overview</button><button data-page="expenses">Expenses</button><button data-page="people">People</button><button data-page="settlements">Settle</button><button data-page="insights">Insights</button></nav><div class="footer">Your data stays on this device unless you export a backup. No account required.</div></div><div id="modalRoot"></div><div id="toastRoot"></div><script src="./app.js" defer></script><script>
 (() => {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   let refreshing = false;
