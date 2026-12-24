@@ -1,7 +1,5 @@
-name: Validate Tabsy for Cloudflare Workers
+name: Build and deploy Tabsy to Cloudflare Workers
 
-# This workflow validates the deployable Worker bundle.
-# Production deployment is handled by the connected Cloudflare Workers Builds pipeline.
 on:
   push:
     branches: [main]
@@ -13,11 +11,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: tabsy-validation-${{ github.ref }}
+  group: tabsy-cloudflare-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,3 +49,15 @@ jobs:
           ! grep -q '__BUILD_ID__' dist/sw.js
           grep -q 'TABSY_DB' worker/index.js
           grep -q 'ASSETS.fetch' worker/index.js
+      - name: Deploy to Cloudflare Workers
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error::Deployment blocked: configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub repository Actions secrets. Build validation alone does not deploy Tabsy."
+            exit 1
+          fi
+          npx --yes wrangler@4 deploy
