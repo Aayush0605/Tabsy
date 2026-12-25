@@ -387,6 +387,15 @@ insights=function(g,c){
  el('ir-json').onclick=exportBackup;draw();
 };
 
+function tabsySplashInit(){
+ const splash=document.getElementById('tabsySplash');if(!splash)return;
+ const close=()=>{splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),600)};
+ document.getElementById('splashEnter')?.addEventListener('click',()=>{close();if(!group())setTimeout(newGroup,220)});
+ document.getElementById('splashSkip')?.addEventListener('click',close);
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(close,500);
+}
+
+tabsySplashInit();
 render();
 const inviteFromUrl=new URLSearchParams(location.search).get('join');if(inviteFromUrl)setTimeout(()=>joinGroupUI(inviteFromUrl),250);
 setInterval(refreshSharedGroup,12000);
