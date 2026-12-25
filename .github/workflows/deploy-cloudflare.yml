@@ -31,6 +31,8 @@ jobs:
           test -s dist/manifest.json
           test -s dist/sw.js
           test -s dist/icon.svg
+      - name: Run Worker API smoke tests
+        run: npm test
       - name: Validate JavaScript and PWA manifest
         run: |
           set -euo pipefail
