@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Tabsy offline-first group expense sharing PWA",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
