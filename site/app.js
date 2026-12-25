@@ -337,6 +337,56 @@ expenses=function(g){
  apply();
 };
 
+
+/* Filterable reference-style insights and scoped report exports. */
+insights=function(g,c){
+ const colors=['#9b8cff','#72b9ff','#f0bd72','#ff9cba','#75d5b1','#b6a0ff','#f59e0b'];
+ const all=[...(g.expenses||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const cats=[...new Set(all.map(e=>e.category||'Other'))].sort();
+ const first=all.reduce((v,e)=>!v||e.date<v?e.date:v,'')||today(),last=all.reduce((v,e)=>!v||e.date>v?e.date:v,'')||today();
+ $('#pageContent').innerHTML=`
+ <section class="card insight-hero"><div class="insight-hero-top"><div><span class="insight-eyebrow">GROUP SPENDING · INSIGHTS</span><div class="insight-period" id="ir-period">All time</div></div><span class="insight-icon">↗</span></div><div class="insight-total" id="ir-total">${money(c.total)}</div><div class="insight-meta"><span id="ir-count">${all.length} expenses</span><span id="ir-top">Group spending</span></div></section>
+ <section class="card insight-filters"><div class="section-title"><h3>Explore spending</h3><button class="ghost" id="ir-reset">Reset</button></div><div class="insight-filter-grid">
+ <div class="field"><label>Period</label><select id="ir-range"><option value="all">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="custom">Custom range</option></select></div>
+ <div class="field"><label>Member</label><select id="ir-member"><option value="">Everyone</option>${g.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>').join('')}</select></div>
+ <div class="field"><label>Category</label><select id="ir-cat"><option value="">All categories</option>${cats.map(x=>'<option>'+esc(x)+'</option>').join('')}</select></div>
+ <div class="field"><label>From</label><input id="ir-from" type="date" value="${first}" disabled></div><div class="field"><label>To</label><input id="ir-to" type="date" value="${last}" disabled></div></div><p class="insight-filter-note" id="ir-note">Filter by date, member or category.</p></section>
+ <div class="analytics-grid"><section class="card chart-card"><div class="chart-head"><div><h3>Spending by category</h3><small class="muted">Category distribution</small></div><span class="pill" id="ir-cat-count"></span></div><div class="donut-wrap"><div class="donut" id="ir-donut"><div class="donut-center"><strong id="ir-donut-count">0</strong><span>categories</span></div></div></div><div class="legend" id="ir-legend"></div></section>
+ <section class="card chart-card"><div class="chart-head"><div><h3>Spending over time</h3><small class="muted">Monthly totals</small></div><span class="pill">Monthly</span></div><div class="vbars insight-vbars" id="ir-bars"></div></section></div>
+ <div class="analytics-grid" style="margin-top:14px"><section class="card chart-card"><h3>By member</h3><div id="ir-members"></div></section><section class="card chart-card"><h3>Spending summary</h3><div id="ir-summary"></div></section></div>
+ <section class="card report-panel insight-report"><div class="section-title"><div><span class="insight-eyebrow">YOUR DATA · READY TO SHARE</span><h3>Detailed group report</h3><small class="muted">Filtered expense ledger, category totals, balances and settlements.</small></div><span class="pill">Export</span></div><div class="report-actions"><button id="ir-pdf">Print / Save PDF</button><button class="secondary" id="ir-csv">Detailed CSV</button><button class="ghost" id="ir-json">Full JSON backup</button></div><p class="notice">PDF opens the print dialog. CSV works with spreadsheet apps. JSON preserves the complete group backup.</p></section>`;
+ const el=id=>$('#'+id),shift=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()-n);return x.toISOString().slice(0,10)};
+ function draw(){
+  const range=el('ir-range').value,member=el('ir-member').value,cat=el('ir-cat').value,custom=range==='custom';
+  el('ir-from').disabled=el('ir-to').disabled=!custom;
+  const to=custom?el('ir-to').value:range==='all'?'':today(),from=custom?el('ir-from').value:range==='all'?'':shift(today(),Number(range));
+  if(from&&to&&from>to){el('ir-note').textContent='Start date must be before end date.';return}
+  const list=all.filter(e=>(!member||e.payerId===member)&&(!cat||(e.category||'Other')===cat)&&(!from||(e.date||'')>=from)&&(!to||(e.date||'')<=to));
+  const total=list.reduce((s,e)=>s+Number(e.amount||0),0),groups={};
+  list.forEach(e=>{const k=e.category||'Other';groups[k]=(groups[k]||0)+Number(e.amount||0)});
+  const entries=Object.entries(groups).sort((a,b)=>b[1]-a[1]),catTotal=entries.reduce((s,x)=>s+x[1],0),top=entries[0];
+  el('ir-total').textContent=money(total);el('ir-count').textContent=list.length+' expenses';el('ir-top').textContent=top?'Highest: '+top[0]:'No category data';
+  el('ir-period').textContent=range==='all'?'All time':range==='custom'?(from||'Any date')+' – '+(to||'Today'):'Last '+range+' days';
+  el('ir-note').textContent=list.length+' matching expenses · '+money(total)+' total';
+  let a=0;const stops=entries.map((x,i)=>{const s=a;a+=catTotal?x[1]/catTotal*100:0;return colors[i%colors.length]+' '+s+'% '+a+'%'}).join(',');
+  el('ir-donut').style.background=entries.length?'conic-gradient('+stops+')':'rgba(255,255,255,.08)';
+  el('ir-donut-count').textContent=entries.length;el('ir-cat-count').textContent=entries.length+' categories';
+  el('ir-legend').innerHTML=entries.map((x,i)=>'<div><div class="legend-row"><span class="legend-dot" style="background:'+colors[i%colors.length]+'"></span><span>'+esc(x[0])+'</span><strong>'+money(x[1])+' · '+(catTotal?Math.round(x[1]/catTotal*100):0)+'%</strong></div><div class="hbar"><span style="width:'+(catTotal?x[1]/catTotal*100:0)+'%;background:'+colors[i%colors.length]+'"></span></div></div>').join('')||'<div class="empty">No expenses in this selection.</div>';
+  const monthly={};list.forEach(e=>{const k=(e.date||'').slice(0,7);if(k)monthly[k]=(monthly[k]||0)+Number(e.amount||0)});
+  let months=Object.keys(monthly).sort().slice(-8);const peak=Math.max(1,...months.map(k=>monthly[k]));
+  el('ir-bars').innerHTML=months.map(k=>'<div class="vbar-col" title="'+k+' · '+money(monthly[k])+'"><div class="vbar" style="height:'+Math.max(4,monthly[k]/peak*100)+'%"></div><small>'+k.slice(5)+'</small></div>').join('')||'<span class="muted">No monthly data</span>';
+  const paid=g.members.map(m=>({name:m.name,value:list.filter(e=>e.payerId===m.id).reduce((s,e)=>s+Number(e.amount||0),0)})),max=Math.max(1,...paid.map(x=>x.value));
+  el('ir-members').innerHTML=paid.map((m,i)=>'<div class="member-insight"><div class="row"><strong>'+esc(m.name)+'</strong><span class="amount">'+money(m.value)+'</span></div><div class="hbar"><span style="width:'+m.value/max*100+'%;background:'+colors[i%colors.length]+'"></span></div></div>').join('');
+  const avg=list.length?total/list.length:0;
+  el('ir-summary').innerHTML='<div class="row"><span class="muted">Total expenses</span><strong>'+money(total)+'</strong></div><div class="row"><span class="muted">Average expense</span><strong>'+money(avg)+'</strong></div><div class="row"><span class="muted">Highest category</span><strong>'+(top?esc(top[0]):'—')+'</strong></div><div class="row"><span class="muted">Contributions</span><strong>'+money((g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0))+'</strong></div>';
+  const scoped={...g,expenses:list},scopedCalc=calc(scoped);
+  el('ir-pdf').onclick=()=>printGroupReport(scoped,scopedCalc);el('ir-csv').onclick=()=>exportDetailedCSV(scoped,scopedCalc);
+ }
+ ['ir-range','ir-member','ir-cat','ir-from','ir-to'].forEach(id=>el(id).addEventListener('change',draw));
+ el('ir-reset').onclick=()=>{el('ir-range').value='all';el('ir-member').value='';el('ir-cat').value='';el('ir-from').value=first;el('ir-to').value=last;draw()};
+ el('ir-json').onclick=exportBackup;draw();
+};
+
 render();
 const inviteFromUrl=new URLSearchParams(location.search).get('join');if(inviteFromUrl)setTimeout(()=>joinGroupUI(inviteFromUrl),250);
 setInterval(refreshSharedGroup,12000);
