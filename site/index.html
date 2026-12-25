@@ -167,8 +167,42 @@ body:not(.dark) .tabs-mobile{background:rgba(248,248,240,.9)!important}
  .tabs-mobile button{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Tabsy visual refresh — warm editorial surfaces, confident teal and coral */
+:root{
+ color-scheme:dark;
+ --bg:#101a20;--surface:#17252b;--card:#1d3036;--elevated:#263d43;--inset:#142329;
+ --line:#2b4449;--line-bright:#3d5c60;--ink:#f5f2e9;--muted:#a6b9b5;--subtle:#718985;
+ --green:#35c4b0;--green-soft:rgba(53,196,176,.14);--green-text:#73e0ce;
+ --blue:#72a9c5;--blue-soft:rgba(114,169,197,.15);--blue-text:#a9d1e4;
+ --coral:#ff806b;--coral-soft:rgba(255,128,107,.14);--orange:#f2a45e;--amber-soft:rgba(242,164,94,.14);
+ --shadow:0 16px 42px rgba(2,13,16,.22);--radius:20px
+}
+html{background:var(--bg)}
+body{background:radial-gradient(850px 480px at 100% -12%,rgba(53,196,176,.13),transparent 65%),radial-gradient(720px 440px at -8% 28%,rgba(255,128,107,.075),transparent 66%),linear-gradient(145deg,#101a20 0%,#142329 54%,#101a20 100%);letter-spacing:-.012em}
+body:not(.dark){color-scheme:light;--bg:#f4f2eb;--surface:#fffdf7;--card:#fffdf8;--elevated:#edf2ed;--inset:#f5f6f0;--line:#e0e7df;--line-bright:#cbd8cf;--ink:#1d302f;--muted:#647a75;--subtle:#91a29b;--green:#168f83;--green-soft:#e1f3ee;--green-text:#116e65;--blue:#477e9d;--blue-soft:#e6f0f5;--blue-text:#315f79;--coral:#df705e;--coral-soft:#fff0eb;--orange:#b97838;--amber-soft:#fbf0df;--shadow:0 14px 38px rgba(43,65,56,.08);background:radial-gradient(850px 480px at 100% -12%,rgba(53,196,176,.12),transparent 65%),radial-gradient(720px 440px at -8% 28%,rgba(255,128,107,.08),transparent 66%),#f4f2eb}
+.brand{font-size:25px;letter-spacing:-1.3px;text-transform:none;gap:12px}
+.logo{width:46px;height:46px;padding:5px;border-radius:15px;background:linear-gradient(145deg,#203b40,#14272d);box-shadow:0 7px 20px rgba(0,0,0,.2);border:1px solid rgba(115,224,206,.25);color:transparent;overflow:hidden}
+.logo img{display:block;width:100%;height:100%;object-fit:contain}
+.panel,.card{background:linear-gradient(145deg,rgba(29,48,54,.96),rgba(23,37,43,.98));border-color:rgba(115,160,151,.2);box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body:not(.dark) .panel,body:not(.dark) .card{background:rgba(255,253,247,.92);border-color:var(--line)}
+.nav button.active{background:linear-gradient(100deg,rgba(53,196,176,.18),rgba(53,196,176,.07));color:var(--green-text);border-color:rgba(53,196,176,.2)}
+button{background:linear-gradient(135deg,#39c9b3,#249b91);color:#082c2b;box-shadow:0 6px 18px rgba(53,196,176,.16)}
+button.secondary,#exportBtn{background:var(--blue-soft);color:var(--blue-text);border-color:var(--line);box-shadow:none}
+button.ghost{background:var(--inset);color:var(--muted);border-color:var(--line);box-shadow:none}
+.field input:focus,.field select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(53,196,176,.14)}
+.bar span{background:linear-gradient(90deg,var(--green),var(--blue))}
+.pill{background:var(--blue-soft);border-color:var(--line);color:var(--blue-text)}
+.modal-box{background:var(--surface);border-color:var(--line-bright)}
+body:not(.dark) .modal-box{background:rgba(255,253,247,.98)}
+.tabs-mobile{background:rgba(20,35,41,.94)!important;border-top-color:var(--line)!important}
+body:not(.dark) .tabs-mobile{background:rgba(255,253,247,.95)!important}
+.tabs-mobile button.active{background:var(--green-soft);border-color:var(--line);color:var(--green-text)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(--green)}
+@media(hover:hover){.card,.panel{transition:border-color .2s ease,transform .2s ease}.card:hover{border-color:rgba(115,224,206,.28)}}
+
 </style>
-</head><body class="dark"><div class="wrap"><header class="top"><div class="brand"><div class="logo">T</div>tabsy</div><div class="top-actions"><button class="ghost" id="themeBtn" aria-label="Toggle theme">☾</button><button class="secondary" id="exportBtn">Backup</button></div></header><div class="layout"><aside class="panel sidebar"><nav class="nav" id="sideNav"><button data-page="overview" class="active">◫ &nbsp; Overview</button><button data-page="expenses">↗ &nbsp; Expenses</button><button data-page="people">♙ &nbsp; People & funds</button><button data-page="settlements">⇄ &nbsp; Settlements</button><button data-page="insights">▥ &nbsp; Insights</button></nav><div class="group-list"><h4>Your groups</h4><div id="groupList"></div><button class="ghost" id="newGroupBtn" style="width:100%;margin-top:8px">＋ New group</button></div></aside><main><div class="heading"><div><h1 id="pageTitle">Overview</h1><p class="sub" id="pageSub">A clear picture of your shared spending.</p></div><button id="addExpenseBtn">＋ Add expense</button></div><section class="stats" id="stats"></section><section id="pageContent"></section></main></div><nav class="tabs-mobile" id="mobileNav"><button data-page="overview" class="active">Overview</button><button data-page="expenses">Expenses</button><button data-page="people">People</button><button data-page="settlements">Settle</button><button data-page="insights">Insights</button></nav><div class="footer">Your data stays on this device unless you export a backup. No account required.</div></div><div id="modalRoot"></div><div id="toastRoot"></div><script src="./app.js" defer></script><script>
+</head><body class="dark"><div class="wrap"><header class="top"><div class="brand"><div class="logo"><img src="./icon.svg" alt="" aria-hidden="true"></div><span>Tabsy</span></div><div class="top-actions"><button class="ghost" id="themeBtn" aria-label="Toggle theme">☾</button><button class="secondary" id="exportBtn">Backup</button></div></header><div class="layout"><aside class="panel sidebar"><nav class="nav" id="sideNav"><button data-page="overview" class="active">◫ &nbsp; Overview</button><button data-page="expenses">↗ &nbsp; Expenses</button><button data-page="people">♙ &nbsp; People & funds</button><button data-page="settlements">⇄ &nbsp; Settlements</button><button data-page="insights">▥ &nbsp; Insights</button></nav><div class="group-list"><h4>Your groups</h4><div id="groupList"></div><button class="ghost" id="newGroupBtn" style="width:100%;margin-top:8px">＋ New group</button></div></aside><main><div class="heading"><div><h1 id="pageTitle">Overview</h1><p class="sub" id="pageSub">A clear picture of your shared spending.</p></div><button id="addExpenseBtn">＋ Add expense</button></div><section class="stats" id="stats"></section><section id="pageContent"></section></main></div><nav class="tabs-mobile" id="mobileNav"><button data-page="overview" class="active">Overview</button><button data-page="expenses">Expenses</button><button data-page="people">People</button><button data-page="settlements">Settle</button><button data-page="insights">Insights</button></nav><div class="footer">Your data stays on this device unless you export a backup. No account required.</div></div><div id="modalRoot"></div><div id="toastRoot"></div><script src="./app.js" defer></script><script>
 (() => {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   let refreshing = false;
