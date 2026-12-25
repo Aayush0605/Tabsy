@@ -273,99 +273,44 @@ addExpense=function(){
 // Keep the integer-paise ledger as the single source of truth for balances.
 calc=calcBeforeAdvanced;
 const basePayment=recordPayment;
-recordPayment=function(g){modal('Record settlement payment','<form id="paymentForm" class="form-grid"><div class="field"><label>Paid by</label><select name="from">'+g.members.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('')+'</select></div><div class="field"><label>Paid to</label><select name="to">'+g.members.map((m,i)=>'<option value="'+m.id+'" '+(i===1?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></div>'+formField('Amount','amount','number','','min="0.01" step="0.01"')+'<div class="field full"><button>Save payment</button></div></form><p class="notice">A payment cannot exceed the payer’s current net debt.</p>');$('#paymentForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),from=d.get('from'),to=d.get('to'),v=Number(d.get('amount')),debt=calc(g).bal[from];if(from===to)return toast('Choose different members');if(!(v>0))return toast('Enter a valid amount');const credit=calc(g).bal[to];if(debt>=-.005||credit<=.005)return toast('Choose a member who is owed money');if(v>Math.min(Math.abs(debt),credit)+.01)return toast('Payment exceeds the debt or the recipient’s outstanding credit');g.payments=g.payments||[];g.payments.push({id:uid(),fromId:from,toId:to,amount:v,date:today(),note:''});closeModal();save();toast('Payment recorded')}};
+recordPayment=function(g){modal('Record settlement payment','<form id="paymentForm" class="form-grid"><div class="field"><label>Paid by</label><select name="from">'+g.members.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('')+'</select></div><div class="field"><label>Paid to</label><select name="to">'+g.members.map((m,i)=>'<option value="'+m.id+'" '+(i===1?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></div>'+formField('Amount','amount','number','','min="0.01" step="0.01"')+'<div class="field full"><button>Save payment</button></div></form><p class="notice">A payment cannot exceed the payer’s current net debt.</p>');$('#paymentForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),from=d.get('from'),to=d.get('to'),v=Number(d.get('amount')),debt=calc(g).bal[from];if(from===to)return toast('Choose different members');if(!(v>0))return toast('Enter a valid amount');const credit=calc(g).bal[to];if(debt>=-.005||credit<=.005)return toast('Choose a member who is owed money');if(v>Math.min(Math.abs(debt),credit)+0.000001)return toast('Payment exceeds the debt or the recipient’s outstanding credit');g.payments=g.payments||[];g.payments.push({id:uid(),fromId:from,toId:to,amount:v,date:today(),note:''});closeModal();save();toast('Payment recorded')}};
 const baseExpenses=expenses;
-expenses=function(g){baseExpenses(g);const results=$('#expenseResults');if(!results)return;const card=$('#pageContent .card'),filters=document.createElement('div');filters.className='form-grid';filters.style.marginBottom='12px';filters.innerHTML='<div class="field"><label>Category</label><select id="fxCat"><option value="">All categories</option>'+['Food & drinks','Groceries','Transport','Stay','Shopping','Entertainment','Bills','Other'].map(x=>'<option>'+x+'</option>').join('')+'</select></div><div class="field"><label>Paid by</label><select id="fxPayer"><option value="">Everyone</option>'+g.members.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join('')+'</select></div><div class="field"><label>Minimum amount</label><input type="number" id="fxMin" min="0" step="0.01" placeholder="₹ 0"></div><div class="field"><label>Maximum amount</label><input type="number" id="fxMax" min="0" step="0.01" placeholder="No limit"></div><div class="field"><label>From</label><input type="date" id="fxFrom"></div><div class="field"><label>To</label><input type="date" id="fxTo"></div>';card.insertBefore(filters,results);
- const search=$('#expenseSearch'),apply=()=>{const q=search.value.toLowerCase(),cat=$('#fxCat').value,payer=$('#fxPayer').value,min=$('#fxMin').value,max=$('#fxMax').value,from=$('#fxFrom').value,to=$('#fxTo').value;const list=g.expenses.filter(e=>(e.title+' '+personName(g,e.payerId)+' '+e.date).toLowerCase().includes(q)&&(!cat||(e.category||'Other')===cat)&&(!payer||e.payerId===payer)&&(!min||Number(e.amount)>=Number(min))&&(!max||Number(e.amount)<=Number(max))&&(!from||e.date>=from)&&(!to||e.date<=to)).sort((a,b)=>b.date.localeCompare(a.date));results.innerHTML=list.map(e=>'<div class="row"><div><strong>'+esc(e.title)+'</strong><small>'+esc(personName(g,e.payerId))+' · '+esc(e.category||'Other')+' · '+esc(e.date)+(e.receipt?' · Receipt attached':'')+'</small></div><div style="display:flex;gap:5px;align-items:center"><strong>'+money(e.amount)+'</strong>'+(e.receipt?'<button class="ghost" data-receipt="'+e.id+'">Receipt</button>':'')+'<button class="ghost" data-edit-expense="'+e.id+'">Edit</button><button class="ghost" data-delete-expense="'+e.id+'">✕</button></div></div>').join('')||'<div class="empty">No matching expenses.</div>';document.querySelectorAll('[data-edit-expense]').forEach(b=>b.onclick=()=>editExpense(g,b.dataset.editExpense));document.querySelectorAll('[data-delete-expense]').forEach(b=>b.onclick=()=>{if(confirm('Delete expense?')){g.expenses=g.expenses.filter(x=>x.id!==b.dataset.deleteExpense);save()}});document.querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>{const e=g.expenses.find(x=>x.id===b.dataset.receipt);modal('Receipt','<img alt="Receipt" src="'+e.receipt+'" style="width:100%;max-height:65vh;object-fit:contain">')})};
- [search,$('#fxCat'),$('#fxPayer'),$('#fxMin'),$('#fxMax'),$('#fxFrom'),$('#fxTo')].forEach(x=>x.addEventListener('input',apply));apply()};
-const inviteBtn=document.createElement('button');inviteBtn.className='secondary';inviteBtn.textContent='Invite';inviteBtn.id='inviteGroupBtn';$('.top-actions').insertBefore(inviteBtn,$('#exportBtn'));inviteBtn.onclick=createGroupInvite;
-const joinBtn=document.createElement('button');joinBtn.className='ghost';joinBtn.textContent='Join';joinBtn.id='joinGroupBtn';$('.top-actions').insertBefore(joinBtn,$('#exportBtn'));joinBtn.onclick=()=>joinGroupUI();
-const tools=document.createElement('button');tools.className='ghost';tools.textContent='Tools';tools.id='toolsBtn';$('.top-actions').insertBefore(tools,$('#exportBtn'));tools.onclick=featureHub;
-runRecurring();
-
-
-editExpense=function(g,id){
- const item=g.expenses.find(x=>x.id===id);if(!item)return;const current=item.splitIds||g.members.map(m=>m.id),shares=item.shares||{};
- modal('Edit expense','<form id="editExpenseForm" class="form-grid">'+formField('Description','title','text',item.title)+'<div class="field"><label>Category</label><select name="category">'+['Food & drinks','Groceries','Transport','Stay','Shopping','Entertainment','Bills','Other'].map(x=>'<option '+((item.category||'Other')===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div>'+formField('Amount','amount','number',item.amount,'min="0.01" step="0.01"')+'<div class="field"><label>Paid by</label><select name="payer">'+g.members.map(m=>'<option value="'+m.id+'" '+(m.id===item.payerId?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></div>'+formField('Date','date','date',item.date)+'<div class="field"><label>Split method</label><select name="mode" id="editMode"><option value="equal" '+((item.splitMode||'equal')==='equal'?'selected':'')+'>Equal</option><option value="amount" '+(item.splitMode==='amount'?'selected':'')+'>Custom amounts</option><option value="percent" '+(item.splitMode==='percent'?'selected':'')+'>Percentages</option></select></div><div class="field full"><label>Members and shares</label><div>'+g.members.map(m=>'<label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" name="split" value="'+m.id+'" '+(current.includes(m.id)?'checked':'')+'><span style="min-width:95px">'+esc(m.name)+'</span><input data-share="'+m.id+'" type="number" step="0.01" value="'+(shares[m.id]??'')+'" placeholder="Share" disabled style="max-width:120px"></label>').join('')+'</div><small id="editHelp" class="muted"></small></div>'+receiptField(item.receipt||'')+'<div class="field full"><button>Save changes</button></div></form>');
- const mode=$('#editMode');function sync(){document.querySelectorAll('[data-share]').forEach(x=>{x.disabled=mode.value==='equal';x.placeholder=mode.value==='percent'?'%':'₹'});$('#editHelp').textContent=mode.value==='equal'?'Equal shares':mode.value==='percent'?'Percentages must total 100%':'Amounts must equal total'}mode.onchange=sync;sync();
- $('#receiptFile').onchange=e=>compressReceipt(e.target.files[0],src=>$('#receiptPreview').innerHTML=src?'<img alt="Receipt preview" src="'+src+'" style="max-width:100%;max-height:110px">':'');
- $('#editExpenseForm').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target),total=Number(d.get('amount')),ids=d.getAll('split'),m=d.get('mode');if(!(total>0)||!ids.length)return toast('Enter amount and select members');let next={};if(m==='equal')ids.forEach(id=>next[id]=total/ids.length);else{const vals=ids.map(id=>Number(e.target.querySelector('[data-share="'+id+'"]').value)),sum=vals.reduce((a,b)=>a+b,0);if(vals.some(v=>!Number.isFinite(v)||v<0))return toast('Enter valid shares');if(m==='percent'&&Math.abs(sum-100)>.01)return toast('Percentages must total 100%');if(m==='amount'&&Math.abs(sum-total)>.01)return toast('Shares must equal total');ids.forEach((id,i)=>next[id]=m==='percent'?total*vals[i]/100:vals[i])}Object.assign(item,{title:d.get('title').trim()||'Shared expense',category:d.get('category'),amount:total,payerId:d.get('payer'),date:d.get('date')||today(),splitIds:ids,splitMode:m,shares:next});const file=$('#receiptFile').files[0];compressReceipt(file,src=>{if(src)item.receipt=src;closeModal();save();toast('Expense updated')})};
-};
-
-const shortcutAction=new URLSearchParams(location.search).get('action');
-if(shortcutAction==='add-expense')setTimeout(addExpense,0);else if(shortcutAction==='settlements')page='settlements';
-
-/* Shared-fund ledger: contributions in, group purchases out, live balance. */
-const renderPeopleBeforeFundLedger=people;
-people=function(g){
-  renderPeopleBeforeFundLedger(g);
-  g.fundSpends=g.fundSpends||[];
-  const contributed=(g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0);
-  const spent=g.fundSpends.reduce((s,x)=>s+Number(x.amount||0),0);
-  const available=contributed-spent;
-  const panel=document.createElement('section');
-  panel.className='card';
-  panel.style.marginTop='14px';
-  panel.innerHTML='<div class="section-title"><div><h3>Shared-fund ledger</h3><small class="muted">Track purchases made using the group fund.</small></div><button id="fundSpendAdd">＋ Add spending</button></div>'+
-    '<div class="content-grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">'+
-      '<div><small class="muted">Total contributed</small><div class="stat-value">'+money(contributed)+'</div></div>'+
-      '<div><small class="muted">Fund spending</small><div class="stat-value">'+money(spent)+'</div></div>'+
-      '<div><small class="muted">Available balance</small><div class="stat-value" style="color:'+(available<0?'var(--danger)':'var(--accent)')+'">'+money(available)+'</div></div>'+
-    '</div>'+
-    '<div class="notice">Fund spending is tracked separately from personal expense splitting and settlement balances.</div>'+
-    (g.fundSpends.length?g.fundSpends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="row"><div><strong>'+esc(x.title)+'</strong><small>'+esc(x.date)+(x.category?' · '+esc(x.category):'')+'</small></div><div style="display:flex;align-items:center;gap:8px"><strong>'+money(x.amount)+'</strong><button class="ghost" data-fund-spend-delete="'+x.id+'">Delete</button></div></div>').join(''):'<div class="empty">No purchases have been made from the shared fund.</div>');
-  $('#pageContent').appendChild(panel);
-  $('#fundSpendAdd').onclick=()=>{
-    modal('Record shared-fund spending','<form id="fundSpendForm" class="form-grid">'+
-      formField('What was purchased?','title')+
-      '<div class="field"><label>Category</label><select name="category">'+['Food & drinks','Groceries','Transport','Stay','Supplies','Entertainment','Other'].map(x=>'<option>'+x+'</option>').join('')+'</select></div>'+
-      formField('Amount (₹)','amount','number','','min="0.01" step="0.01"')+
-      formField('Date','date','date',today())+
-      '<div class="field full"><p class="notice">Available fund balance: '+money(available)+'</p><button>Save fund spending</button></div></form>');
-    $('#fundSpendForm').onsubmit=e=>{
-      e.preventDefault();
-      const d=new FormData(e.target),amount=Number(d.get('amount'));
-      if(!(amount>0))return toast('Enter a valid amount');
-      const current=(g.contributions||[]).reduce((s,x)=>s+Number(x.amount||0),0)-(g.fundSpends||[]).reduce((s,x)=>s+Number(x.amount||0),0);
-      if(amount>current+0.001)return toast('Spending cannot exceed the available fund balance');
-      g.fundSpends=g.fundSpends||[];
-      g.fundSpends.push({id:uid(),title:d.get('title').trim()||'Fund purchase',category:d.get('category'),amount,date:d.get('date')||today()});
-      closeModal();save();toast('Fund spending recorded');
-    };
-  };
-  panel.querySelectorAll('[data-fund-spend-delete]').forEach(b=>b.onclick=()=>{
-    if(!confirm('Delete this fund-spending record? The amount will be returned to the available balance.'))return;
-    g.fundSpends=g.fundSpends.filter(x=>x.id!==b.dataset.fundSpendDelete);
-    save();toast('Fund spending removed');
+expenses=function(g){
+ const items=[...(g.expenses||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const categories=[...new Set(items.map(e=>e.category||'Other'))].sort();
+ $('#pageContent').innerHTML='<section class="card"><div class="section-title"><div><h3>All expenses</h3><span class="muted" id="expenseCount">'+items.length+' records</span></div><button class="ghost" id="clearExpenseFilters" type="button">Clear filters</button></div>'+
+ '<div class="field" style="margin-bottom:12px"><label for="expenseSearch">Search expenses</label><input id="expenseSearch" type="search" placeholder="Search title, payer, category or date" aria-label="Search expenses"></div>'+
+ '<div class="form-grid" id="expenseFilters" style="margin-bottom:14px">'+
+ '<div class="field"><label for="fxCat">Category</label><select id="fxCat"><option value="">All categories</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label for="fxPayer">Paid by</label><select id="fxPayer"><option value="">Everyone</option>'+g.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label for="fxMin">Minimum amount (₹)</label><input type="number" id="fxMin" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>'+
+ '<div class="field"><label for="fxMax">Maximum amount (₹)</label><input type="number" id="fxMax" min="0" step="0.01" inputmode="decimal" placeholder="No limit"></div>'+
+ '<div class="field"><label for="fxFrom">From date</label><input type="date" id="fxFrom"></div>'+
+ '<div class="field"><label for="fxTo">To date</label><input type="date" id="fxTo"></div></div>'+
+ '<div id="expenseResults" aria-live="polite"></div></section>';
+ const controls=['#expenseSearch','#fxCat','#fxPayer','#fxMin','#fxMax','#fxFrom','#fxTo'].map(sel=>$(sel));
+ const results=$('#expenseResults');
+ const apply=()=>{
+  const q=$('#expenseSearch').value.trim().toLocaleLowerCase(),cat=$('#fxCat').value,payer=$('#fxPayer').value;
+  const minRaw=$('#fxMin').value,maxRaw=$('#fxMax').value;
+  const min=minRaw===''?null:Number(minRaw),max=maxRaw===''?null:Number(maxRaw),from=$('#fxFrom').value,to=$('#fxTo').value;
+  if((min!==null&&(!Number.isFinite(min)||min<0))||(max!==null&&(!Number.isFinite(max)||max<0))||(min!==null&&max!==null&&min>max)){
+   results.innerHTML='<div class="empty">Check the amount range. Minimum must not exceed maximum.</div>';$('#expenseCount').textContent='Invalid filter';return;
+  }
+  if(from&&to&&from>to){results.innerHTML='<div class="empty">The start date must be on or before the end date.</div>';$('#expenseCount').textContent='Invalid date range';return}
+  const list=items.filter(e=>{
+   const text=[e.title,personName(g,e.payerId),e.category||'Other',e.date].join(' ').toLocaleLowerCase(),amount=Number(e.amount)||0,date=e.date||'';
+   return (!q||text.includes(q))&&(!cat||(e.category||'Other')===cat)&&(!payer||e.payerId===payer)&&(min===null||amount>=min)&&(max===null||amount<=max)&&(!from||date>=from)&&(!to||date<=to);
   });
-};
-
-
-// BillBuddy-style visual analytics: category donut and last-seven-days trend.
-const renderTabsyCharts=(g)=>{
- const cats={};(g.expenses||[]).forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Math.round(Number(e.amount||0)*100)});
- const entries=Object.entries(cats).sort((x,y)=>y[1]-x[1]),sum=entries.reduce((n,x)=>n+x[1],0);
- const palette=['#7c8cff','#31c48d','#f59e0b','#f87171','#38bdf8','#c084fc','#fb7185','#94a3b8'];
- const radius=42,circ=2*Math.PI*radius;let offset=0;
- const rings=entries.map(([name,value],i)=>{const len=sum?value/sum*circ:0,part='<circle cx="60" cy="60" r="'+radius+'" fill="none" stroke="'+palette[i%palette.length]+'" stroke-width="13" stroke-dasharray="'+len+' '+(circ-len)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 60 60)"/>';offset+=len;return part}).join('');
- const donut='<svg viewBox="0 0 120 120" role="img" aria-label="Spending by category"><circle cx="60" cy="60" r="'+radius+'" fill="none" stroke="var(--line)" stroke-width="13"/>'+rings+'<text x="60" y="57" text-anchor="middle" fill="var(--ink)" font-size="11" font-weight="700">'+(entries.length?entries.length+' cats':'No data')+'</text><text x="60" y="70" text-anchor="middle" fill="var(--muted)" font-size="7">categories</text></svg>';
- const legend=entries.map(([name,value],i)=>'<div class="row"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+palette[i%palette.length]+';margin-right:8px"></i>'+esc(name)+'</span><strong>'+money(value/100)+'</strong></div>').join('')||'<div class="empty">Add expenses to see the category breakdown.</div>';
- const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')});
- const vals=days.map(day=>(g.expenses||[]).filter(e=>e.date===day).reduce((n,e)=>n+Number(e.amount||0),0)),max=Math.max(1,...vals);
- const points=vals.map((v,i)=>(12+i*39)+','+(92-v/max*68)).join(' ');
- const labels=days.map(day=>'<span>'+new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})+'</span>').join('');
- const trend='<svg viewBox="0 0 246 104" preserveAspectRatio="none" role="img" aria-label="Daily spending trend"><path d="M12 92 H246" stroke="var(--line)" stroke-width="1"/><polyline points="'+points+'" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+vals.map((v,i)=>'<circle cx="'+(12+i*39)+'" cy="'+(92-v/max*68)+'" r="3.5" fill="var(--accent)"/>').join('')+'</svg><div class="muted" style="display:flex;justify-content:space-between;font-size:11px">'+labels+'</div>';
- return '<div class="content-grid" style="margin-top:14px"><section class="card"><h3>Spending by category</h3><div style="display:grid;grid-template-columns:132px 1fr;align-items:center;gap:12px">'+donut+'<div>'+legend+'</div></div></section><section class="card"><h3>Daily spending · last 7 days</h3>'+trend+'</section></div>';
-};
-const renderInsightsBeforeCharts=insights;
-insights=function(g,c){renderInsightsBeforeCharts(g,c);$('#pageContent').insertAdjacentHTML('beforeend',renderTabsyCharts(g));};
-const renderSettlementsBeforeDirect=settlements;
-settlements=function(g,c){
- renderSettlementsBeforeDirect(g,c);
- const direct=(c.direct||[]);
- const section=document.createElement('section');section.className='card';section.style.marginTop='14px';
- section.innerHTML='<div class="section-title"><h3>Direct pairwise balances</h3><span class="pill">Detailed view</span></div>'+(direct.length?direct.map(x=>'<div class="row"><strong>'+esc(personName(g,x.from))+' owes '+esc(personName(g,x.to))+'</strong><span class="amount">'+money(x.amount)+'</span></div>').join(''):'<div class="empty">No outstanding direct balances.</div>');
- $('#pageContent').appendChild(section);
+  $('#expenseCount').textContent=list.length+' of '+items.length+' records';
+  results.innerHTML=list.map(e=>'<div class="row"><div style="min-width:0"><strong>'+esc(e.title||'Shared expense')+'</strong><small>'+esc(personName(g,e.payerId))+' · '+esc(e.category||'Other')+' · '+esc(e.date||'')+(e.receipt?' · Receipt attached':'')+' · Split '+(e.splitIds?.length||g.members.length)+' ways</small></div><div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><strong class="amount">'+money(e.amount)+'</strong>'+(e.receipt?'<button class="ghost" data-receipt="'+esc(e.id)+'" type="button">Receipt</button>':'')+'<button class="ghost" data-edit-expense="'+esc(e.id)+'" type="button">Edit</button><button class="ghost" data-delete-expense="'+esc(e.id)+'" type="button" aria-label="Delete expense">✕</button></div></div>').join('')||'<div class="empty"><h3>No matching expenses</h3><p>Try changing or clearing your filters.</p></div>';
+  results.querySelectorAll('[data-edit-expense]').forEach(b=>b.onclick=()=>editExpense(g,b.dataset.editExpense));
+  results.querySelectorAll('[data-delete-expense]').forEach(b=>b.onclick=()=>{if(confirm('Delete this expense?')){g.expenses=g.expenses.filter(x=>x.id!==b.dataset.deleteExpense);save();toast('Expense deleted')}});
+  results.querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>{const e=g.expenses.find(x=>x.id===b.dataset.receipt);if(e?.receipt)modal('Receipt','<img alt="Receipt for '+esc(e.title)+'" src="'+e.receipt+'" style="width:100%;max-height:65vh;object-fit:contain">')});
+ };
+ controls.forEach(x=>x.addEventListener('input',apply));
+ $('#clearExpenseFilters').onclick=()=>{controls.forEach(x=>x.value='');apply()};
+ apply();
 };
 
 render();
