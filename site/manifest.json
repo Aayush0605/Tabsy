@@ -4,9 +4,9 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#111512",
-  "theme_color": "#19251d",
-  "description": "A thoughtfully designed, offline-first space for group expenses, shared funds and settlements.",
+  "background_color": "#101a20",
+  "theme_color": "#17252b",
+  "description": "Tabsy — bring group spending together.",
   "icons": [
     {
       "src": "./icon.svg",
