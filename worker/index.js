@@ -38,6 +38,7 @@ async function deviceHash(request) {
 // What one device is allowed to see: its role, and which expenses are its own.
 function view(stored, who) {
   const { _admin, ...group } = stored;
+  group.members = (stored.members || []).map(({ _device, ...m }) => m);
   group.role = !_admin ? "open" : _admin === who ? "admin" : "member";
   group.expenses = stored.expenses.map(({ _owner, ...e }) => ({ ...e, mine: !!who && _owner === who }));
   return group;
@@ -48,6 +49,17 @@ const changed = (a, b) => FIELDS.some(k => JSON.stringify(a[k]) !== JSON.stringi
 const strip = ({ mine, _owner, editAllowed, editRequested, ...e }) => e;
 const added = (before = [], after = []) => after.filter(x => !before.some(y => y.id === x.id));
 
+// A device may set UPI and phone on a member nobody else has claimed; the admin may edit anyone.
+function profiles(before = [], result = [], next = [], who, isAdmin) {
+  return result.map(m => {
+    const o = before.find(x => x.id === m.id), n = next.find(x => x.id === m.id);
+    if (!o) return m;
+    const wants = n && ((n.upi || "") !== (o.upi || "") || (n.phone || "") !== (o.phone || ""));
+    if (!wants || (!isAdmin && o._device && o._device !== who)) return o;
+    return { ...o, upi: n.upi || "", phone: n.phone || "", ...(isAdmin ? {} : { _device: who }) };
+  });
+}
+
 function merge(old, next, who) {
   const { role, _admin, ...incoming } = next;
   const previous = new Map(old.expenses.map(e => [e.id, e]));
@@ -57,7 +69,8 @@ function merge(old, next, who) {
       const o = previous.get(e.id), allowed = !!e.editAllowed;
       return { ...strip(e), _owner: o._owner, editAllowed: allowed, editRequested: !allowed && !!o.editRequested };
     });
-    return { ...incoming, _admin: old._admin, expenses: [...kept, ...fresh] };
+    const members = profiles(old.members, next.members, next.members, who, true);
+    return { ...incoming, members, _admin: old._admin, expenses: [...kept, ...fresh] };
   }
   // Members may add records, and change their own expense once after the admin allows it.
   const expenses = old.expenses.flatMap(o => {
@@ -72,6 +85,7 @@ function merge(old, next, who) {
   });
   const result = { ...old, expenses: [...expenses, ...fresh] };
   for (const k of ["members", "payments", "contributions"]) result[k] = [...(old[k] || []), ...added(old[k], next[k])];
+  result.members = profiles(old.members, result.members, next.members, who, false);
   return result;
 }
 

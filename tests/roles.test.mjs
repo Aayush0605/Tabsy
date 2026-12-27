@@ -41,3 +41,18 @@ test('stale phones do not erase others; only admin deletes for all', async () =>
   assert.deepEqual(end.expenses.map(e => e.id).sort(), ['one', 'two']);
   assert.ok((await call('DELETE', '/' + code, 'm')).error);
 });
+
+test('members set their own payment details, not someone else\'s', async () => {
+  const group = { name: 'T', members: [{ id: 'x', name: 'X' }], contributions: [], expenses: [] };
+  const { code } = await call('POST', '', 'a', { group });
+  const set = async (device, upi) => {
+    const { group: g } = await call('GET', '/' + code, device);
+    g.members[0].upi = upi;
+    return (await call('PUT', '/' + code, device, { group: g })).group.members[0];
+  };
+  assert.equal((await set('m', 'x@bank')).upi, 'x@bank');
+  assert.equal((await set('n', 'n@bank')).upi, 'x@bank');
+  const admin = await set('a', 'fixed@bank');
+  assert.equal(admin.upi, 'fixed@bank');
+  assert.ok(!admin._device);
+});
