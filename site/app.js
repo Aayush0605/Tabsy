@@ -81,8 +81,23 @@ function calc(g){
  return {bal,transfers,direct,total:(g.expenses||[]).reduce((sum,e)=>sum+cents(e.amount),0)/100};
 }
 function personName(g,id){return g.members.find(m=>m.id===id)?.name||'Removed member'}
+function groupBar(g){
+ const bar=$('#groupBar');if(!bar)return;
+ bar.innerHTML=(state.groups.length?'<button class="ghost" id="allGroupsBtn">▦ All groups</button>':'')+state.groups.map(x=>'<button class="'+(x.id===g?.id?'secondary':'ghost')+'" data-switch="'+x.id+'">'+esc(x.name)+'</button>').join('')+'<button class="ghost" id="barNewGroup">＋ New group</button>';
+ bar.querySelectorAll('[data-switch]').forEach(b=>b.onclick=()=>{state.activeGroupId=b.dataset.switch;save()});
+ $('#barNewGroup').onclick=newGroup;const all=$('#allGroupsBtn');if(all)all.onclick=allGroups;
+}
+function allGroups(){
+ const month=today().slice(0,7),fmt=(x,n)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:x.currency||'INR'}).format(n),sum=list=>list.reduce((t,e)=>t+Number(e.amount||0),0);
+ const cards=state.groups.map(x=>{const spent=sum(x.expenses.filter(e=>(e.date||'').startsWith(month))),budget=Number(x.monthlyBudget||0);return '<div class="card" style="margin-bottom:10px"><div class="section-title"><h3>'+esc(x.name)+'</h3><button class="secondary" data-open="'+x.id+'">Open</button></div><div class="row"><span class="muted">Total spent</span><strong>'+fmt(x,sum(x.expenses))+'</strong></div><div class="row"><span class="muted">This month'+(budget?' / budget':'')+'</span><strong>'+fmt(x,spent)+(budget?' / '+fmt(x,budget):'')+'</strong></div>'+(budget?'<div class="bar"><span style="width:'+Math.min(100,spent/budget*100)+'%"></span></div>':'')+'<div class="actions"><button class="ghost" data-add="'+x.id+'">＋ Expense</button><button class="ghost" data-budget="'+x.id+'">Set budget</button></div></div>'}).join('');
+ const recent=state.groups.flatMap(x=>x.expenses.map(e=>({x,e}))).sort((a,b)=>(b.e.date||'').localeCompare(a.e.date||'')).slice(0,15).map(({x,e})=>'<div class="row"><div><strong>'+esc(e.title)+'</strong><small>'+esc(x.name)+' · '+esc(e.date)+'</small></div><span class="amount">'+fmt(x,Number(e.amount))+'</span></div>').join('');
+ modal('All groups',cards+'<h3>Latest transactions</h3>'+(recent||'<p class="muted">None yet.</p>'));
+ const pick=(attr,then)=>document.querySelectorAll('[data-'+attr+']').forEach(b=>b.onclick=()=>{state.activeGroupId=b.getAttribute('data-'+attr);closeModal();save();then&&then()});
+ pick('open');pick('add',()=>addExpense());pick('budget',()=>editBudget(group()));
+}
 function render(){
  const g=group();if(g)state.activeGroupId=g.id;
+ groupBar(g);
  $('#groupList').innerHTML=state.groups.map(x=>'<button class="group-item '+(g&&x.id===g.id?'selected':'')+'" data-group="'+x.id+'"><span>'+esc(x.name)+'</span><span class="pill">'+x.members.length+'</span></button>').join('')||'<p class="muted" style="padding:8px">No groups yet</p>';
  document.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{state.activeGroupId=b.dataset.group;save()});
  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
@@ -411,6 +426,15 @@ insights=function(g,c){
  el('ir-json').onclick=exportBackup;draw();
 };
 
+function tabsySplashInit(){
+ const splash=document.getElementById('tabsySplash');if(!splash)return;
+ const close=()=>{splash.classList.add('is-leaving');setTimeout(()=>splash.remove(),600)};
+ document.getElementById('splashEnter')?.addEventListener('click',()=>{close();if(!group())setTimeout(newGroup,220)});
+ document.getElementById('splashSkip')?.addEventListener('click',close);
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(close,500);
+}
+
+tabsySplashInit();
 render();
 const inviteFromUrl=new URLSearchParams(location.search).get('join');if(inviteFromUrl)setTimeout(()=>joinGroupUI(inviteFromUrl),250);
 setInterval(refreshSharedGroup,12000);

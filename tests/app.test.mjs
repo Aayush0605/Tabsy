@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 test('app starts and renders', () => {
   const nodes = {};
-  const node = () => ({ innerHTML: '', classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, setAttribute() {} });
+  const node = () => ({ innerHTML: '', querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, addEventListener() {}, setAttribute() {} });
   const document = { body: node(), querySelector: s => (nodes[s] ??= node()), querySelectorAll: () => [], getElementById: () => null };
   const noop = () => {};
   vm.runInNewContext(readFileSync('site/app.js', 'utf8'), {
