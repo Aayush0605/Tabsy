@@ -1,6 +1,6 @@
 const BUILD_ID = '__BUILD_ID__';
 const CACHE = 'tabsy-shell-' + BUILD_ID;
-const CORE = ['./', './index.html', './app.js', './manifest.json', './icon.svg'];
+const CORE = ['./', './index.html', './app.js', './manifest.json', './icon.svg', './app-icon-192.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
