@@ -1,5 +1,6 @@
 import { access, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { execSync } from "node:child_process";
 
 const source = resolve("site");
 const output = resolve("dist");
@@ -21,6 +22,23 @@ const buildId = process.env.GITHUB_SHA || `local-${Date.now()}`;
 const workerPath = resolve(output, "sw.js");
 const worker = (await readFile(workerPath, "utf8")).replace("__BUILD_ID__", buildId);
 await writeFile(workerPath, worker);
+
+// Version = major.minor from package.json, plus one patch number for every commit since BASE.
+const BASE = 98;
+const { version: release } = JSON.parse(await readFile("package.json", "utf8"));
+const [major, minor] = release.split(".");
+let patch = 0;
+try {
+  const git = args => execSync(`git ${args}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  if (git("rev-parse --is-shallow-repository") === "true") git("fetch --unshallow --quiet");
+  patch = Math.max(0, Number(git("rev-list --count HEAD")) - BASE);
+} catch {
+  console.warn("Git history unavailable; patch number left at 0.");
+}
+const version = `${major}.${minor}.${patch}`;
+const pagePath = resolve(output, "index.html");
+await writeFile(pagePath, (await readFile(pagePath, "utf8")).replace("__VERSION__", version));
+console.log(`Tabsy version ${version}`);
 
 console.log(`Tabsy PWA build complete: ${buildId}`);
 console.log("Validated PWA entry point, service worker, manifest and icons.");
