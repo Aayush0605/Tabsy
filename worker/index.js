@@ -28,6 +28,53 @@ function makeCode() {
   return Array.from(bytes, byte => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
 }
 
+async function deviceHash(request) {
+  const key = request.headers.get("x-tabsy-device") || "";
+  if (key.length < 16) return "";
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// What one device is allowed to see: its role, and which expenses are its own.
+function view(stored, who) {
+  const { _admin, ...group } = stored;
+  group.role = !_admin ? "open" : _admin === who ? "admin" : "member";
+  group.expenses = stored.expenses.map(({ _owner, ...e }) => ({ ...e, mine: !!who && _owner === who }));
+  return group;
+}
+
+const FIELDS = ["title", "amount", "category", "payerId", "date", "splitIds", "splitMode", "shares", "receipt"];
+const changed = (a, b) => FIELDS.some(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+const strip = ({ mine, _owner, editAllowed, editRequested, ...e }) => e;
+const added = (before = [], after = []) => after.filter(x => !before.some(y => y.id === x.id));
+
+function merge(old, next, who) {
+  const { role, _admin, ...incoming } = next;
+  const previous = new Map(old.expenses.map(e => [e.id, e]));
+  const fresh = added(old.expenses, next.expenses).map(e => ({ ...strip(e), _owner: who }));
+  if (!old._admin || old._admin === who) {
+    const kept = next.expenses.filter(e => previous.has(e.id)).map(e => {
+      const o = previous.get(e.id), allowed = !!e.editAllowed;
+      return { ...strip(e), _owner: o._owner, editAllowed: allowed, editRequested: !allowed && !!o.editRequested };
+    });
+    return { ...incoming, _admin: old._admin, expenses: [...kept, ...fresh] };
+  }
+  // Members may add records, and change their own expense once after the admin allows it.
+  const expenses = old.expenses.flatMap(o => {
+    if (o._owner !== who) return [o];
+    const e = next.expenses.find(x => x.id === o.id);
+    if (o.editAllowed) {
+      if (!e) return [];
+      if (changed(o, e)) return [{ ...strip(e), _owner: who }];
+      return [o];
+    }
+    return [{ ...o, editRequested: o.editRequested || !!e?.editRequested }];
+  });
+  const result = { ...old, expenses: [...expenses, ...fresh] };
+  for (const k of ["members", "payments", "contributions"]) result[k] = [...(old[k] || []), ...added(old[k], next[k])];
+  return result;
+}
+
 async function handleGroups(request, env, url) {
   if (!env.TABSY_DB) {
     return json({ error: "Group sharing is not configured yet. Add the TABSY_DB D1 binding to the tabsy Worker." }, 503);
@@ -41,7 +88,8 @@ async function handleGroups(request, env, url) {
     const group = body?.group;
     if (!validGroup(group)) return json({ error: "Group data is incomplete." }, 400);
 
-    const serialized = JSON.stringify(group);
+    const who = await deviceHash(request);
+    const serialized = JSON.stringify(merge({ _admin: who, expenses: [] }, group, who));
     if (serialized.length > 900000) return json({ error: "This group is too large to share." }, 413);
 
     const now = new Date().toISOString();
@@ -51,7 +99,7 @@ async function handleGroups(request, env, url) {
         await env.TABSY_DB.prepare(
           "INSERT INTO shared_groups (invite_code, group_json, created_at, updated_at) VALUES (?, ?, ?, ?)"
         ).bind(code, serialized, now, now).run();
-        return json({ code, updatedAt: now }, 201);
+        return json({ code, updatedAt: now, group: view(JSON.parse(serialized), who) }, 201);
       } catch (error) {
         if (attempt === 4) {
           console.error("Tabsy invite creation failed", error);
@@ -72,7 +120,7 @@ async function handleGroups(request, env, url) {
     ).bind(code).first();
     if (!row) return json({ error: "No group was found for that invite code." }, 404);
     try {
-      return json({ group: JSON.parse(row.group_json), updatedAt: row.updated_at });
+      return json({ group: view(JSON.parse(row.group_json), await deviceHash(request)), updatedAt: row.updated_at });
     } catch {
       return json({ error: "This group's saved data is damaged." }, 500);
     }
@@ -85,7 +133,15 @@ async function handleGroups(request, env, url) {
 
     const group = body?.group;
     if (!validGroup(group)) return json({ error: "Group data is incomplete." }, 400);
-    const serialized = JSON.stringify(group);
+    const row = await env.TABSY_DB.prepare(
+      "SELECT group_json, updated_at FROM shared_groups WHERE invite_code = ?"
+    ).bind(code).first();
+    if (!row) return json({ error: "This invite code is no longer active." }, 404);
+    const who = await deviceHash(request);
+    const old = JSON.parse(row.group_json);
+    const merged = merge(old, group, who);
+    if (!old._admin && body.claim && who) merged._admin = who;
+    const serialized = JSON.stringify(merged);
     if (serialized.length > 900000) return json({ error: "This group is too large to sync." }, 413);
 
     const updatedAt = new Date().toISOString();
@@ -93,7 +149,7 @@ async function handleGroups(request, env, url) {
       "UPDATE shared_groups SET group_json = ?, updated_at = ? WHERE invite_code = ?"
     ).bind(serialized, updatedAt, code).run();
     if (!result.meta?.changes) return json({ error: "This invite code is no longer active." }, 404);
-    return json({ updatedAt });
+    return json({ updatedAt, group: view(merged, who) });
   }
 
   return json({ error: "Method not allowed." }, 405);
