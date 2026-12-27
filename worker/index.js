@@ -54,9 +54,10 @@ function profiles(before = [], result = [], next = [], who, isAdmin) {
   return result.map(m => {
     const o = before.find(x => x.id === m.id), n = next.find(x => x.id === m.id);
     if (!o) return m;
-    const wants = n && ((n.upi || "") !== (o.upi || "") || (n.phone || "") !== (o.phone || ""));
+    const keys = ["upi", "phone", "email"];
+    const wants = n && keys.some(k => (n[k] || "") !== (o[k] || ""));
     if (!wants || (!isAdmin && o._device && o._device !== who)) return o;
-    return { ...o, upi: n.upi || "", phone: n.phone || "", ...(isAdmin ? {} : { _device: who }) };
+    return { ...o, ...Object.fromEntries(keys.map(k => [k, n[k] || ""])), ...(isAdmin ? {} : { _device: who }) };
   });
 }
 
