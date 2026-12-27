@@ -31,7 +31,7 @@ function createDatabase() {
           throw new Error("Unexpected SQL in test: " + sql);
         },
         async first() {
-          if (sql.includes("COUNT(*)")) return { groups: groups.size };
+          if (sql.startsWith("SELECT 1")) return { 1: 1 };
           if (sql.startsWith("SELECT group_json")) {
             const row = groups.get(values[0]);
             return row || null;
@@ -73,7 +73,7 @@ test("health endpoint responds when D1 is configured", async () => {
   const data = await response.json();
   assert.equal(data.ok, true);
   assert.equal(data.databaseReady, true);
-  assert.equal(data.groups, 0);
+  assert.equal(data.groups, undefined);
 });
 
 test("group sharing validates input and supports create, read and update", async () => {

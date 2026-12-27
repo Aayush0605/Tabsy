@@ -1,6 +1,6 @@
 const BUILD_ID = '__BUILD_ID__';
 const CACHE = 'tabsy-shell-' + BUILD_ID;
-const CORE = ['./', './index.html', './app.js', './manifest.json', './icon.svg'];
+const CORE = ['./', './index.html', './app.js', './schema.js', './boot.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -25,7 +25,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   // Never cache group API responses; stale shared records must not outlive network sync.
   if (url.pathname.startsWith('/api/')) return;
-  const isAppShell = request.mode === 'navigate' || /\/(app\.js|index\.html|manifest\.json)$/.test(url.pathname);
+  const isAppShell = request.mode === 'navigate' || /\/([\w-]+\.js|index\.html|manifest\.json)$/.test(url.pathname);
 
   if (isAppShell) {
     event.respondWith(

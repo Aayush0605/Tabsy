@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 const source = resolve("site");
 const output = resolve("dist");
-const required = ["index.html", "app.js", "sw.js", "manifest.json", "icon.svg"];
+const required = ["index.html", "app.js", "schema.js", "boot.js", "sw.js", "manifest.json", "icon.svg"];
 
 for (const file of required) await access(resolve(source, file));
 

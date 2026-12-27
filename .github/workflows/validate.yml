@@ -30,11 +30,11 @@ jobs:
       - name: Syntax and manifest validation
         run: |
           node --check site/app.js
+          node --check site/schema.js
+          node --check site/boot.js
           node --check site/sw.js
           node --check dist/sw.js
           node --check worker/index.js
-          node --check functions/api/groups/index.js
-          node --check 'functions/api/groups/[code].js'
           python3 - <<'PY'
           import pathlib
           sql = pathlib.Path('migrations/0001_shared_groups.sql').read_text()
@@ -46,4 +46,4 @@ jobs:
         run: |
           grep -q 'manifest.json' site/index.html
           grep -q 'app.js' site/index.html
-          grep -q "serviceWorker.register('./sw.js')" site/index.html
+          grep -q "serviceWorker.register('./sw.js')" site/boot.js

@@ -37,6 +37,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check site/app.js
+          node --check site/schema.js
+          node --check site/boot.js
           node --check site/sw.js
           node --check worker/index.js
           node --check dist/sw.js
@@ -46,7 +48,7 @@ jobs:
           set -euo pipefail
           grep -q 'manifest.json' dist/index.html
           grep -q 'app.js' dist/index.html
-          grep -q 'serviceWorker.register' dist/index.html
+          grep -q 'serviceWorker.register' dist/boot.js
           grep -q '__BUILD_ID__' site/sw.js
           ! grep -q '__BUILD_ID__' dist/sw.js
           grep -q 'TABSY_DB' worker/index.js

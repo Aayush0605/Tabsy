@@ -10,3 +10,19 @@ database_id = "a316fa44-c4db-45ee-9822-7088c1097926"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+
+# Rate limits per visitor IP (needs Wrangler 4.36+).
+[[ratelimits]]
+name = "CREATE_LIMIT"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+# Phones check for updates every 12 s, and friends on one Wi-Fi share an IP.
+[[ratelimits]]
+name = "API_LIMIT"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 600
+  period = 60
