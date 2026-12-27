@@ -75,6 +75,28 @@ function merge(old, next, who) {
   return result;
 }
 
+// Three-way merge so a stale phone cannot undo what others saved since it last synced.
+const norm = v => Array.isArray(v) ? v.map(norm) : v && typeof v === "object"
+  ? Object.fromEntries(Object.keys(v).sort().filter(k => k !== "mine" && !(/^edit(Allowed|Requested)$/.test(k) && !v[k])).map(k => [k, k === "receipt" ? String(v[k]).length : norm(v[k])]))
+  : v;
+const same = (a, b) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+
+function reconcile(base, current, next) {
+  if (!base) return next;
+  const result = { ...next };
+  for (const k of ["name", "currency", "monthlyBudget", "budgets", "recurring"]) if (same(next[k], base[k])) result[k] = current[k];
+  for (const k of ["members", "expenses", "payments", "contributions"]) {
+    const map = list => new Map((list || []).map(x => [x.id, x]));
+    const b = map(base[k]), o = map(current[k]), n = map(next[k]);
+    result[k] = [...new Set([...o.keys(), ...n.keys()])].flatMap(id => {
+      if (!o.has(id)) return b.has(id) ? [] : [n.get(id)];
+      if (!n.has(id)) return b.has(id) ? [] : [o.get(id)];
+      return [b.has(id) && same(n.get(id), b.get(id)) ? o.get(id) : n.get(id)];
+    });
+  }
+  return result;
+}
+
 async function handleGroups(request, env, url) {
   if (!env.TABSY_DB) {
     return json({ error: "Group sharing is not configured yet. Add the TABSY_DB D1 binding to the tabsy Worker." }, 503);
@@ -139,7 +161,7 @@ async function handleGroups(request, env, url) {
     if (!row) return json({ error: "This invite code is no longer active." }, 404);
     const who = await deviceHash(request);
     const old = JSON.parse(row.group_json);
-    const merged = merge(old, group, who);
+    const merged = merge(old, reconcile(body.base, view(old, who), group), who);
     if (!old._admin && body.claim && who) merged._admin = who;
     const serialized = JSON.stringify(merged);
     if (serialized.length > 900000) return json({ error: "This group is too large to sync." }, 413);
@@ -150,6 +172,15 @@ async function handleGroups(request, env, url) {
     ).bind(serialized, updatedAt, code).run();
     if (!result.meta?.changes) return json({ error: "This invite code is no longer active." }, 404);
     return json({ updatedAt, group: view(merged, who) });
+  }
+
+  if (request.method === "DELETE") {
+    const row = await env.TABSY_DB.prepare("SELECT group_json FROM shared_groups WHERE invite_code = ?").bind(code).first();
+    if (!row) return json({ ok: true });
+    const who = await deviceHash(request);
+    if (!who || JSON.parse(row.group_json)._admin !== who) return json({ error: "Only the admin can delete this group for everyone." }, 403);
+    await env.TABSY_DB.prepare("DELETE FROM shared_groups WHERE invite_code = ?").bind(code).run();
+    return json({ ok: true });
   }
 
   return json({ error: "Method not allowed." }, 405);

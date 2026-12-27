@@ -31,3 +31,13 @@ test('only admin edits others; members need permission', async () => {
   assert.equal(group.expenses[1].amount, 30);
   assert.ok(!group.expenses[1].editAllowed);
 });
+
+test('stale phones do not erase others; only admin deletes for all', async () => {
+  const group = { name: 'T', members: [], contributions: [], expenses: [] };
+  const { code, group: start } = await call('POST', '', 'a', { group });
+  const send = (device, id) => call('PUT', '/' + code, device, { base: start, group: { ...start, expenses: [{ id, title: id, amount: 1 }] } });
+  await send('m', 'one');
+  const { group: end } = await send('a', 'two');
+  assert.deepEqual(end.expenses.map(e => e.id).sort(), ['one', 'two']);
+  assert.ok((await call('DELETE', '/' + code, 'm')).error);
+});
